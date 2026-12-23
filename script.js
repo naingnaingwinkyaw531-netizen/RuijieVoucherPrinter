@@ -1,308 +1,529 @@
 // ============================================
-// Bluetooth 58mm Thermal Printer Controller
+// Ruijie Voucher Bluetooth Thermal Printer
+// ESC/POS Commands for 48mm paper
 // ============================================
 
 let bluetoothDevice = null;
 let bluetoothServer = null;
-let printerCharacteristic = null;
-let isConnected = false;
+let printCharacteristic = null;
 
-// ---- Update Live Preview ----
-function updatePreview() {
-    document.getElementById('previewWifi').textContent = 
-        document.getElementById('wifiName').value || '---';
-    document.getElementById('previewCode').textContent = 
-        document.getElementById('voucherCode').value || '---';
-    document.getElementById('previewPkg').textContent = 
-        document.getElementById('package').value || '---';
-    document.getElementById('previewDev').textContent = 
-        document.getElementById('device').value || '---';
-    document.getElementById('previewTime').textContent = 
-        document.getElementById('validTime').value || '---';
-}
+// ESC/POS Command Constants
+const ESC = '\x1B';
+const GS = '\x1D';
+const FS = '\x1C';
 
-// Listen for input changes
-['wifiName', 'voucherCode', 'package', 'device', 'validTime'].forEach(id => {
-    document.getElementById(id).addEventListener('input', updatePreview);
-});
+const COMMANDS = {
+    // Initialize printer
+    INIT: ESC + '@',
+    
+    // Text formatting
+    SET_FONT_SIZE: (width, height) => GS + '!' + String.fromCharCode((height << 4) | width),
+    BOLD_ON: ESC + 'E' + '\x01',
+    BOLD_OFF: ESC + 'E' + '\x00',
+    UNDERLINE_ON: ESC + '-' + '\x01',
+    UNDERLINE_OFF: ESC + '-' + '\x00',
+    ALIGN_LEFT: ESC + 'a' + '\x00',
+    ALIGN_CENTER: ESC + 'a' + '\x01',
+    ALIGN_RIGHT: ESC + 'a' + '\x02',
+    
+    // Line spacing
+    SET_LINE_SPACING: (spacing) => ESC + '3' + String.fromCharCode(spacing),
+    DEFAULT_LINE_SPACING: ESC + '2',
+    
+    // Paper
+    FEED_LINES: (n) => ESC + 'd' + String.fromCharCode(n),
+    FEED_DOTS: (n) => ESC + 'J' + String.fromCharCode(n),
+    CUT_PAPER: GS + 'V' + '\x00',
+    PARTIAL_CUT: GS + 'V' + '\x01',
+    
+    // Barcode/QR
+    QR_SIZE: (size) => GS + '(k' + '\x03\x001C' + String.fromCharCode(size),
+    QR_DATA: (data) => {
+        const len = data.length + 3;
+        const pL = len % 256;
+        const pH = Math.floor(len / 256);
+        return GS + '(k' + String.fromCharCode(pL, pH, 49, 80, 48) + data;
+    },
+    QR_PRINT: GS + '(k' + '\x03\x001C0',
+    
+    // Image (Wi-Fi logo as bitmap)
+    PRINT_BITMAP: (width, height, data) => {
+        const xL = width % 256;
+        const xH = Math.floor(width / 256);
+        return GS + 'v0' + '\x00' + String.fromCharCode(xL, xH, height) + data;
+    }
+};
 
-// ---- Show Status ----
-function showStatus(message, type) {
-    const statusEl = document.getElementById('printerStatus');
-    statusEl.textContent = message;
-    statusEl.className = 'status ' + type;
+// ============================================
+// Wi-Fi Logo (48mm = 384 dots wide, simplified)
+// ============================================
+function getWifiLogoBitmap() {
+    // Simple Wi-Fi icon bitmap (24x24 pixels, scaled)
+    // For 48mm paper (384 dots), we'll use a centered small logo
+    const logoWidth = 24;  // dots
+    const logoHeight = 24; // dots
+    
+    // Wi-Fi symbol pattern (simplified)
+    const pattern = [
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x18, 0x18, 0x00, 0x00,
+        0x00, 0x00, 0x3C, 0x3C, 0x00, 0x00,
+        0x00, 0x18, 0x7E, 0x7E, 0x18, 0x00,
+        0x00, 0x3C, 0xFF, 0xFF, 0x3C, 0x00,
+        0x00, 0x7E, 0xFF, 0xFF, 0x7E, 0x00,
+        0x00, 0xFF, 0xE7, 0xE7, 0xFF, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x18, 0x18, 0x00, 0x00,
+        0x00, 0x00, 0x3C, 0x3C, 0x00, 0x00,
+        0x00, 0x18, 0x7E, 0x7E, 0x18, 0x00,
+        0x00, 0x3C, 0xFF, 0xFF, 0x3C, 0x00,
+        0x00, 0x7E, 0xFF, 0xFF, 0x7E, 0x00,
+        0x00, 0xFF, 0xE7, 0xE7, 0xFF, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x18, 0x18, 0x00, 0x00,
+        0x00, 0x00, 0x3C, 0x3C, 0x00, 0x00,
+        0x00, 0x18, 0x7E, 0x7E, 0x18, 0x00,
+        0x00, 0x3C, 0xFF, 0xFF, 0x3C, 0x00,
+        0x00, 0x7E, 0xFF, 0xFF, 0x7E, 0x00,
+        0x00, 0xFF, 0xE7, 0xE7, 0xFF, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    ];
+    
+    return { width: logoWidth, height: logoHeight, data: pattern };
 }
 
 // ============================================
-// BLUETOOTH CONNECTION
+// Generate QR Code data for Wi-Fi
 // ============================================
+function generateWifiQRData(ssid, password, encryption = 'WPA') {
+    // Wi-Fi QR Code format: WIFI:T:WPA;S:SSID;P:PASSWORD;;
+    let qrData = `WIFI:T:${encryption};S:${ssid};`;
+    if (password) {
+        qrData += `P:${password};`;
+    }
+    qrData += ';';
+    return qrData;
+}
 
-async function connectPrinter() {
+// ============================================
+// Build ESC/POS print data for one voucher
+// ============================================
+function buildVoucherData(code, settings) {
+    let data = '';
+    const prefix = settings.prefix || '1GB';
+    const fontSize = parseInt(settings.fontSize) || 1;
+    const printDashed = settings.printDashedLine;
+    const printWifi = settings.printWifiLogo;
+    const printQR = settings.printQRCode;
+    const wifiSSID = settings.wifiSSID || '';
+    const wifiPassword = settings.wifiPassword || '';
+
+    // Font size mapping (ESC/POS)
+    const fontSizes = {
+        0: COMMANDS.SET_FONT_SIZE(0, 0),  // Normal
+        1: COMMANDS.SET_FONT_SIZE(0, 1),  // Double height
+        2: COMMANDS.SET_FONT_SIZE(1, 0),  // Double width
+        3: COMMANDS.SET_FONT_SIZE(1, 1),  // Double both
+    };
+
+    // Dashed line separator
+    if (printDashed) {
+        data += COMMANDS.ALIGN_LEFT;
+        data += fontSizes[0] || '';
+        data += '- - - - - - - - - - - - - - - - - -\n';
+    }
+
+    // Wi-Fi Logo
+    if (printWifi) {
+        const logo = getWifiLogoBitmap();
+        data += COMMANDS.ALIGN_CENTER;
+        data += COMMANDS.SET_FONT_SIZE(0, 0);
+        // Simple text-based Wi-Fi indicator
+        data += '📶 WiFi\n';
+    }
+
+    // Voucher code - main text
+    data += COMMANDS.ALIGN_CENTER;
+    data += fontSizes[fontSize] || fontSizes[1];
+    data += COMMANDS.BOLD_ON;
+    data += `${prefix}: ${code}\n`;
+    data += COMMANDS.BOLD_OFF;
+
+    // QR Code for Wi-Fi
+    if (printQR && wifiSSID) {
+        data += COMMANDS.ALIGN_CENTER;
+        data += COMMANDS.SET_FONT_SIZE(0, 0);
+        const qrData = generateWifiQRData(wifiSSID, wifiPassword);
+        // QR code commands
+        data += buildQRCodeCommands(qrData);
+    }
+
+    // Reset font
+    data += COMMANDS.SET_FONT_SIZE(0, 0);
+    data += COMMANDS.DEFAULT_LINE_SPACING;
+
+    return data;
+}
+
+// ============================================
+// Build QR Code ESC/POS commands
+// ============================================
+function buildQRCodeCommands(data) {
+    let cmds = '';
+    const moduleSize = 4; // QR module size (dots)
+    const errorLevel = 2; // M error correction
+
+    // Set QR code model
+    cmds += GS + '(k\x04\x00111\x30\x02';
+    
+    // Set module size
+    cmds += GS + '(k\x03\x00111\x43' + String.fromCharCode(moduleSize);
+    
+    // Set error correction level
+    cmds += GS + '(k\x03\x00111\x45' + String.fromCharCode(errorLevel + 48);
+    
+    // Store QR data
+    const dataLen = data.length + 3;
+    const pL = dataLen % 256;
+    const pH = Math.floor(dataLen / 256);
+    cmds += GS + '(k' + String.fromCharCode(pL, pH, 49, 80, 48) + data;
+    
+    // Print QR code
+    cmds += GS + '(k\x03\x00111\x51\x30';
+    
+    return cmds;
+}
+
+// ============================================
+// Build complete print job
+// ============================================
+function buildPrintJob(codes, settings) {
+    let data = '';
+    
+    // Initialize printer
+    data += COMMANDS.INIT;
+    
+    // Set paper width (48mm = 384 dots)
+    // Some printers need this
+    data += GS + 'W' + String.fromCharCode(0x00, 0x00); // Left margin
+    data += GS + 'W' + String.fromCharCode(0x80, 0x01); // Print width (384 dots)
+
+    // Header
+    if (settings.printHeader) {
+        data += COMMANDS.ALIGN_CENTER;
+        data += COMMANDS.SET_FONT_SIZE(1, 1);
+        data += COMMANDS.BOLD_ON;
+        data += 'RUIJIE VOUCHER\n';
+        data += COMMANDS.BOLD_OFF;
+        data += COMMANDS.SET_FONT_SIZE(0, 0);
+        data += `Wi-Fi: ${settings.wifiSSID}\n`;
+        if (settings.wifiPassword) {
+            data += `Pass: ${settings.wifiPassword}\n`;
+        }
+        data += '\n';
+    }
+
+    // Print each voucher
+    codes.forEach(code => {
+        for (let i = 0; i < (settings.copies || 1); i++) {
+            data += buildVoucherData(code, settings);
+        }
+    });
+
+    // Feed and cut
+    data += COMMANDS.FEED_LINES(3);
+    data += COMMANDS.PARTIAL_CUT;
+
+    return data;
+}
+
+// ============================================
+// Bluetooth Connection
+// ============================================
+async function connectBluetooth() {
     try {
-        showStatus('🔍 Bluetooth device ရှာဖွေနေပါသည်...', 'scanning');
-        
-        // Request Bluetooth device with Serial Port Profile
+        const statusEl = document.getElementById('connectionStatus');
+        statusEl.textContent = 'Searching...';
+        statusEl.className = 'status';
+
         bluetoothDevice = await navigator.bluetooth.requestDevice({
             filters: [
-                { services: ['000018f0-0000-1000-8000-00805f9b34fb'] }, // SPP
-                { services: ['0000fee1-0000-1000-8000-00805f9b34fb'] }, // Common thermal printer
+                { services: ['000018f0-0000-1000-8000-00805f9b34fb'] }, // Standard printer
                 { namePrefix: 'Printer' },
-                { namePrefix: 'PRINTER' },
-                { namePrefix: 'BT' },
-                { namePrefix: 'MTP' },
+                { namePrefix: 'MPT' },
+                { namePrefix: 'GT-' },
+                { namePrefix: 'PT-' },
+                { namePrefix: 'Blue' },
                 { namePrefix: 'RPP' },
-                { namePrefix: 'GB' },
-                { namePrefix: 'ZJ' },
-                { namePrefix: 'POS' },
-                { namePrefix: '58' },
+                { namePrefix: 'MTP' },
+                { namePrefix: 'CBP' },
             ],
             optionalServices: [
                 '000018f0-0000-1000-8000-00805f9b34fb',
-                '0000fee1-0000-1000-8000-00805f9b34fb',
-                '0000fff0-0000-1000-8000-00805f9b34fb',
                 '0000ffe0-0000-1000-8000-00805f9b34fb',
+                '0000ffe1-0000-1000-8000-00805f9b34fb',
+                '00001101-0000-1000-8000-00805f9b34fb', // SPP
                 '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-            ]
+                '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+            ],
+            acceptAllDevices: true,
         });
 
-        showStatus(`✅ "${bluetoothDevice.name}" ရွေးချယ်ပြီးပါပြီ။ ချိတ်ဆက်နေပါသည်...`, 'scanning');
+        statusEl.textContent = `Connected: ${bluetoothDevice.name || 'Unknown'}`;
+        statusEl.className = 'status connected';
 
-        // Connect to GATT Server
+        bluetoothDevice.addEventListener('gattserverdisconnected', () => {
+            statusEl.textContent = 'Disconnected';
+            statusEl.className = 'status disconnected';
+            printCharacteristic = null;
+        });
+
         bluetoothServer = await bluetoothDevice.gatt.connect();
-        showStatus(`🔗 "${bluetoothDevice.name}" ချိတ်ဆက်နေပါသည်...`, 'scanning');
+        
+        // Try to find the print service
+        const services = await bluetoothServer.getPrimaryServices();
+        console.log('Available services:', services.map(s => s.uuid));
 
-        // Get primary service
-        let service;
+        // Try common printer service UUIDs
         const serviceUUIDs = [
             '000018f0-0000-1000-8000-00805f9b34fb',
-            '0000fee1-0000-1000-8000-00805f9b34fb',
-            '0000fff0-0000-1000-8000-00805f9b34fb',
             '0000ffe0-0000-1000-8000-00805f9b34fb',
             '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+            '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+            '00001101-0000-1000-8000-00805f9b34fb',
         ];
 
         for (const uuid of serviceUUIDs) {
             try {
-                service = await bluetoothServer.getPrimaryService(uuid);
-                break;
+                const service = await bluetoothServer.getPrimaryService(uuid);
+                const characteristics = await service.getCharacteristics();
+                console.log(`Service ${uuid} characteristics:`, characteristics.map(c => c.uuid));
+                
+                for (const char of characteristics) {
+                    if (char.properties.write || char.properties.writeWithoutResponse) {
+                        printCharacteristic = char;
+                        console.log('Found print characteristic:', char.uuid);
+                        break;
+                    }
+                }
+                
+                if (printCharacteristic) break;
             } catch (e) {
-                continue;
+                console.log(`Service ${uuid} not found`);
             }
         }
 
-        if (!service) {
-            // Try to get any available service
-            const services = await bluetoothServer.getPrimaryServices();
-            if (services.length > 0) {
-                service = services[0];
-            } else {
-                throw new Error('No BLE service found on this device');
+        // If no specific service found, try first available
+        if (!printCharacteristic) {
+            for (const service of services) {
+                try {
+                    const characteristics = await service.getCharacteristics();
+                    for (const char of characteristics) {
+                        if (char.properties.write || char.properties.writeWithoutResponse) {
+                            printCharacteristic = char;
+                            break;
+                        }
+                    }
+                    if (printCharacteristic) break;
+                } catch (e) {}
             }
         }
 
-        // Get characteristics
-        const characteristics = await service.getCharacteristics();
-        
-        // Find writable characteristic
-        for (const char of characteristics) {
-            if (char.properties.write || char.properties.writeWithoutResponse) {
-                printerCharacteristic = char;
-                break;
-            }
+        if (printCharacteristic) {
+            statusEl.textContent += ' ✅ Ready to print';
+        } else {
+            statusEl.textContent += ' ⚠️ No print characteristic found';
         }
-
-        if (!printerCharacteristic) {
-            // Use first characteristic as fallback
-            printerCharacteristic = characteristics[0];
-        }
-
-        isConnected = true;
-        showStatus(`✅ "${bluetoothDevice.name}" ချိတ်ဆက်ပြီးပါပြီ! ရိုက်နှိပ်နိုင်ပါပြီ။`, 'connected');
-        document.getElementById('btnPrint').disabled = false;
-
-        // Monitor disconnection
-        bluetoothDevice.addEventListener('gattserverdisconnected', () => {
-            isConnected = false;
-            showStatus('❌ Bluetooth ပြတ်တောက်သွားပါပြီ။', 'error');
-            document.getElementById('btnPrint').disabled = true;
-        });
 
     } catch (error) {
         console.error('Bluetooth connection error:', error);
-        if (error.name === 'NotFoundError') {
-            showStatus('❌ Bluetooth device မတွေ့ပါ။ ပြန်ကြိုးစားပါ။', 'error');
-        } else {
-            showStatus('❌ Error: ' + error.message, 'error');
-        }
+        const statusEl = document.getElementById('connectionStatus');
+        statusEl.textContent = `Error: ${error.message}`;
+        statusEl.className = 'status disconnected';
     }
 }
 
 // ============================================
-// ESC/POS COMMANDS for 58mm Thermal Printer
-// ============================================
-
-const ESC = 0x1B;
-const GS  = 0x1D;
-
-function escPosCommands() {
-    return {
-        // Initialize printer
-        init: new Uint8Array([ESC, 0x40]),
-        
-        // Feed paper (n lines)
-        feed: (n = 3) => new Uint8Array([ESC, 0x64, n]),
-        
-        // Cut paper
-        cut: new Uint8Array([GS, 0x56, 0x00]),
-        
-        // Set alignment: 0=left, 1=center, 2=right
-        align: (n = 0) => new Uint8Array([ESC, 0x61, n]),
-        
-        // Bold on/off
-        boldOn: new Uint8Array([ESC, 0x45, 0x01]),
-        boldOff: new Uint8Array([ESC, 0x45, 0x00]),
-        
-        // Double height
-        doubleHeight: new Uint8Array([ESC, 0x21, 0x10]),
-        // Double width
-        doubleWidth: new Uint8Array([ESC, 0x21, 0x20]),
-        // Double both
-        doubleBoth: new Uint8Array([ESC, 0x21, 0x30]),
-        // Normal size
-        normalSize: new Uint8Array([ESC, 0x21, 0x00]),
-        
-        // Underline on/off
-        underlineOn: new Uint8Array([ESC, 0x2D, 0x01]),
-        underlineOff: new Uint8Array([ESC, 0x2D, 0x00]),
-        
-        // Reverse (white on black)
-        reverseOn: new Uint8Array([GS, 0x42, 0x01]),
-        reverseOff: new Uint8Array([GS, 0x42, 0x00]),
-        
-        // Set character size
-        setSize: (width, height) => new Uint8Array([GS, 0x21, (height << 4) | width]),
-        
-        // Line feed
-        lineFeed: new Uint8Array([0x0A]),
-        
-        // Form feed
-        formFeed: new Uint8Array([0x0C]),
-    };
-}
-
-// Convert string to bytes with newline
-function textToBytes(text) {
-    const encoder = new TextEncoder();
-    const bytes = encoder.encode(text + '\n');
-    return bytes;
-}
-
 // Send data to printer
+// ============================================
 async function sendToPrinter(data) {
-    if (!isConnected || !printerCharacteristic) {
-        showStatus('❌ Printer မချိတ်ဆက်ရသေးပါ!', 'error');
+    if (!printCharacteristic) {
+        alert('Please connect to printer first!');
         return false;
     }
 
     try {
-        // Split large data into chunks (MTU limit ~512 bytes)
-        const chunkSize = 180;
-        for (let i = 0; i < data.length; i += chunkSize) {
-            const chunk = data.slice(i, i + chunkSize);
-            await printerCharacteristic.writeValue(chunk);
+        const encoder = new TextEncoder();
+        const bytes = encoder.encode(data);
+        
+        // Send in chunks (Bluetooth MTU limit ~512 bytes)
+        const chunkSize = 512;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+            const chunk = bytes.slice(i, i + chunkSize);
+            await printCharacteristic.writeValue(chunk);
             // Small delay between chunks
-            await new Promise(r => setTimeout(r, 30));
+            await new Promise(resolve => setTimeout(resolve, 10));
         }
+        
         return true;
     } catch (error) {
-        console.error('Send error:', error);
-        showStatus('❌ Data ပို့ရာတွင် အမှား: ' + error.message, 'error');
+        console.error('Print error:', error);
+        alert(`Print error: ${error.message}`);
         return false;
     }
 }
 
 // ============================================
-// BUILD RECEIPT DATA
+// Get settings from UI
 // ============================================
+function getSettings() {
+    return {
+        paperWidth: parseInt(document.getElementById('paperWidth').value) || 48,
+        voucherHeight: parseInt(document.getElementById('voucherHeight').value) || 11,
+        fontSize: document.getElementById('fontSize').value,
+        copies: parseInt(document.getElementById('numCopies').value) || 1,
+        prefix: document.getElementById('voucherPrefix').value || '1GB',
+        wifiSSID: document.getElementById('wifiSSID').value,
+        wifiPassword: document.getElementById('wifiPassword').value,
+        printWifiLogo: document.getElementById('printWifiLogo').checked,
+        printQRCode: document.getElementById('printQRCode').checked,
+        printDashedLine: document.getElementById('printDashedLine').checked,
+        printHeader: document.getElementById('printHeader').checked,
+    };
+}
 
-function buildVoucherReceipt() {
-    const esc = escPosCommands();
-    const wifiName = document.getElementById('wifiName').value || 'N/A';
-    const voucherCode = document.getElementById('voucherCode').value || 'N/A';
-    const pkg = document.getElementById('package').value || 'N/A';
-    const dev = document.getElementById('device').value || 'N/A';
-    const time = document.getElementById('validTime').value || 'N/A';
-    const fontStyle = document.getElementById('fontStyle').value;
-    const logoStyle = document.getElementById('wifiLogo').value;
+// ============================================
+// Get voucher codes from textarea
+// ============================================
+function getVoucherCodes() {
+    const text = document.getElementById('voucherCodes').value.trim();
+    if (!text) return [];
+    return text.split('\n').map(c => c.trim()).filter(c => c.length > 0);
+}
 
-    const commands = [];
+// ============================================
+// Print vouchers
+// ============================================
+async function printVouchers() {
+    const codes = getVoucherCodes();
+    if (codes.length === 0) {
+        alert('Please enter voucher codes!');
+        return;
+    }
 
-    // Helper to add command
-    function add(cmd) {
-        const existing = new Uint8Array(commands.reduce((a, b) => a + b.length, 0));
-        let offset = 0;
-        for (const c of commands) {
-            existing.set(c, offset);
-            offset += c.length;
+    const settings = getSettings();
+    const printData = buildPrintJob(codes, settings);
+    
+    const success = await sendToPrinter(printData);
+    if (success) {
+        alert(`✅ Printed ${codes.length} voucher(s) successfully!`);
+    }
+}
+
+// ============================================
+// Test print
+// ============================================
+async function testPrint() {
+    const settings = getSettings();
+    const testData = buildPrintJob(['123456'], settings);
+    const success = await sendToPrinter(testData);
+    if (success) {
+        alert('✅ Test print successful!');
+    }
+}
+
+// ============================================
+// Generate random codes
+// ============================================
+function generateRandomCodes() {
+    const count = parseInt(document.getElementById('randomCount').value) || 10;
+    const codes = [];
+    for (let i = 0; i < count; i++) {
+        const code = Math.floor(100000 + Math.random() * 900000).toString();
+        codes.push(code);
+    }
+    document.getElementById('voucherCodes').value = codes.join('\n');
+    updatePreview();
+}
+
+// ============================================
+// Update preview
+// ============================================
+function updatePreview() {
+    const codes = getVoucherCodes();
+    const settings = getSettings();
+    const previewEl = document.getElementById('preview');
+    
+    if (codes.length === 0) {
+        previewEl.textContent = 'No codes entered';
+        return;
+    }
+
+    let preview = '';
+    if (settings.printHeader) {
+        preview += '════════════════════════\n';
+        preview += '   RUIJIE VOUCHER\n';
+        preview += `   Wi-Fi: ${settings.wifiSSID}\n`;
+        if (settings.wifiPassword) {
+            preview += `   Pass: ${settings.wifiPassword}\n`;
         }
-        commands.push(cmd);
+        preview += '════════════════════════\n\n';
     }
 
-    // Initialize
-    add(esc.init);
-    
-    // Center alignment for header
-    add(esc.align(1));
-    
-    // Title - Bold + Large
-    add(esc.boldOn);
-    add(esc.doubleBoth);
-    add(textToBytes('Wi-Fi Voucher'));
-    add(esc.normalSize);
-    add(esc.boldOff);
-    
-    // Separator line
-    add(esc.align(0));
-    add(textToBytes('━━━━━━━━━━━━━━━━━━━━━━━'));
-    
-    // Wi-Fi Logo indicator
-    if (logoStyle !== 'none') {
-        add(esc.align(1));
-        add(esc.boldOn);
-        add(textToBytes('📶 Wi-Fi'));
-        add(esc.boldOff);
-    }
-    
-    // Network Name
-    add(esc.align(0));
-    add(esc.boldOn);
-    add(textToBytes('Network : ' + wifiName));
-    add(esc.boldOff);
-    
-    // Voucher Code - Big and centered
-    add(esc.align(1));
-    add(esc.doubleWidth);
-    add(esc.boldOn);
-    add(textToBytes(voucherCode));
-    add(esc.boldOff);
-    add(esc.normalSize);
-    
-    // Package info
-    add(esc.align(0));
-    add(textToBytes('Package : ' + pkg));
-    add(textToBytes('Device  : ' + dev));
-    
-    // Validity
-    add(esc.align(1));
-    add(esc.underlineOn);
-    add(textToBytes('Valid: ' + time));
-    add(esc.underlineOff);
-    
-    // Footer
-    add(esc.align(0));
-    add(textToBytes('━━━━━━━━━━━━━━━━━━━━━━━'));
-    add(esc.align(1));
-    add(textToBytes('Thank you!'));
+    codes.forEach(code => {
+        if (settings.printDashedLine) {
+            preview += '- - - - - - - - - - - - - - - -\n';
+        }
+        if (settings.printWifiLogo) {
+            preview += '      📶 WiFi\n';
+        }
+        preview += `   ${settings.prefix}: ${code}\n`;
+        if (settings.printQRCode && settings.wifiSSID) {
+            preview += '   [QR: ' + settings.wifiSSID + ']\n';
+        }
+        preview += '\n';
+    });
+
+    preview += '════════════════════════\n';
+    previewEl.textContent = preview;
+}
+
+// ============================================
+// Clear all
+// ============================================
+function clearAll() {
+    document.getElementById('voucherCodes').value = '';
+    document.getElementById('preview').textContent = '';
+}
+
+// ============================================
+// Event Listeners
+// ============================================
+document.getElementById('btnConnect').addEventListener('click', connectBluetooth);
+document.getElementById('btnPrint').addEventListener('click', printVouchers);
+document.getElementById('btnTest').addEventListener('click', testPrint);
+document.getElementById('btnGenerate').addEventListener('click', generateRandomCodes);
+document.getElementById('btnClear').addEventListener('click', clearAll);
+
+// Update preview on input change
+document.getElementById('voucherCodes').addEventListener('input', updatePreview);
+document.getElementById('voucherPrefix').addEventListener('input', updatePreview);
+document.getElementById('wifiSSID').addEventListener('input', updatePreview);
+document.getElementById('wifiPassword').addEventListener('input', updatePreview);
+document.getElementById('printWifiLogo').addEventListener('change', updatePreview);
+document.getElementById('printQRCode').addEventListener('change', updatePreview);
+document.getElementById('printDashedLine').addEventListener('change', updatePreview);
+document.getElementById('printHeader').addEventListener('change', updatePreview);
+
+// Initial preview
+updatePreview();
+
+// Check Bluetooth support
+if (!navigator.bluetooth) {
+    alert('⚠️ Web Bluetooth API is not supported in this browser. Please use Chrome on Android or desktop.');
+}Thank you!'));
     
     // Feed and cut
     add(esc.feed(4));
