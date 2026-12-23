@@ -3,119 +3,125 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bluetooth 58mm Printer</title>
+    <title>Ruijie Voucher Printer</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <div class="container">
+        <h1>🖨️ Ruijie Voucher Printer</h1>
 
-<!-- ========== Section 1: Bluetooth Printer Connection ========== -->
-<div class="card">
-    <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
-    <p class="subtitle">အဆင်သင့်ဖြစ်ပါပြီ - ခလုတ်ကို နှိပ်ပါ</p>
-    <button id="btnConnect" class="btn-primary" onclick="connectPrinter()">
-        🔵 Bluetooth Printer ရှာဖွေ
-    </button>
-    <div id="printerStatus" class="status"></div>
-    <div id="deviceList" class="device-list"></div>
-</div>
-
-<!-- ========== Section 2: Wi-Fi Voucher Label Settings ========== -->
-<div class="card">
-    <h2>2. တစ်ရှူးအရွယ်အစား နှင့် ဒီဇိုင်း ရွေးချယ်ရန်</h2>
-
-    <!-- Label Size -->
-    <label><strong>တစ်ရှူးအရွယ်အစား (48mm × အနံ):</strong></label>
-    <select id="labelSize">
-        <option value="48x12">48mm × 12mm (အနေတော်)</option>
-        <option value="48x15">48mm × 15mm</option>
-        <option value="48x20">48mm × 20mm</option>
-        <option value="48x25">48mm × 25mm</option>
-        <option value="48x30">48mm × 30mm</option>
-    </select>
-
-    <!-- Logo & Font -->
-    <div class="row">
-        <div class="col">
-            <label><strong>Wi-Fi Logo ဒီဇိုင်း:</strong></label>
-            <select id="wifiLogo">
-                <option value="classic">1. Classic Wi-Fi Wave</option>
-                <option value="modern">2. Modern Wi-Fi Icon</option>
-                <option value="minimal">3. Minimal Lines</option>
-                <option value="none">❌ Logo မထည့်</option>
-            </select>
+        <!-- Bluetooth Connection -->
+        <div class="section">
+            <h2>📡 Bluetooth Connection</h2>
+            <button id="btnConnect" class="btn btn-primary">
+                🔗 Connect Printer
+            </button>
+            <p id="connectionStatus" class="status">Disconnected</p>
         </div>
-        <div class="col">
-            <label><strong>စာသား Font အလှ:</strong></label>
-            <select id="fontStyle">
-                <option value="bold">Modern Bold (ထပ်ရ)</option>
-                <option value="normal">Normal</option>
-                <option value="condensed">Condensed</option>
-                <option value="large">Large Text</option>
-            </select>
-        </div>
-    </div>
 
-    <!-- Wi-Fi Details -->
-    <div class="row three-col">
-        <div class="col">
-            <label><strong>Wi-Fi နာမည်:</strong></label>
-            <input type="text" id="wifiName" placeholder="SAN" value="SAN">
-        </div>
-        <div class="col">
-            <label><strong>Package:</strong></label>
-            <input type="text" id="package" placeholder="1.5GB" value="1.5GB">
-        </div>
-        <div class="col">
-            <label><strong>Device:</strong></label>
-            <input type="text" id="device" placeholder="Device 2" value="Device 2">
-        </div>
-    </div>
-
-    <!-- Action Buttons -->
-    <div class="row action-buttons">
-        <button class="btn-primary btn-large" onclick="printFromText()">
-            📝 Text ကိုယ်တိုင်ရိုက်မည်
-        </button>
-        <button class="btn-secondary btn-large" onclick="document.getElementById('fileInput').click()">
-            📊 Excel / CSV စီင်ထည့်မည်
-        </button>
-        <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleFileUpload(event)">
-    </div>
-
-    <!-- Voucher Code & Time -->
-    <div class="row">
-        <div class="col">
-            <label><strong>Voucher Code / QR စာသား:</strong></label>
-            <input type="text" id="voucherCode" placeholder="262231" value="262231">
-        </div>
-        <div class="col">
-            <label><strong>Time / သက်တမ်း:</strong></label>
-            <input type="text" id="validTime" placeholder="30mins" value="30mins">
-        </div>
-    </div>
-
-    <!-- Live Preview -->
-    <label><strong>Print တွက်မည် ပုံစံမူ (Live Preview):</strong></label>
-    <div id="livePreview" class="preview-box">
-        <div class="preview-label">
-            <div class="preview-wifi-icon">📶</div>
-            <div class="preview-text">
-                <div class="preview-title">Wi-Fi Voucher</div>
-                <div class="preview-network">Network: <span id="previewWifi">SAN</span></div>
-                <div class="preview-code">Code: <span id="previewCode">262231</span></div>
-                <div class="preview-package">Package: <span id="previewPkg">1.5GB</span></div>
-                <div class="preview-device">Device: <span id="previewDev">Device 2</span></div>
-                <div class="preview-time">Valid: <span id="previewTime">30mins</span></div>
+        <!-- Print Settings -->
+        <div class="section">
+            <h2>⚙️ Print Settings</h2>
+            <div class="form-group">
+                <label>Paper Width (mm):</label>
+                <input type="number" id="paperWidth" value="48" min="30" max="80">
+            </div>
+            <div class="form-group">
+                <label>Voucher Height per line (mm):</label>
+                <input type="number" id="voucherHeight" value="11" min="8" max="20">
+            </div>
+            <div class="form-group">
+                <label>Font Size:</label>
+                <select id="fontSize">
+                    <option value="0">Normal (1x)</option>
+                    <option value="1" selected>Double Height (2x)</option>
+                    <option value="2">Double Width (2x)</option>
+                    <option value="3">Double Both (2x2)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Number of Copies:</label>
+                <input type="number" id="numCopies" value="10" min="1" max="100">
+            </div>
+            <div class="form-group">
+                <label>Voucher Prefix:</label>
+                <input type="text" id="voucherPrefix" value="1GB" placeholder="e.g. 1GB, 2GB, 5GB">
+            </div>
+            <div class="form-group">
+                <label>Wi-Fi SSID:</label>
+                <input type="text" id="wifiSSID" value="Ruijie-WiFi" placeholder="Wi-Fi Name">
+            </div>
+            <div class="form-group">
+                <label>Wi-Fi Password:</label>
+                <input type="text" id="wifiPassword" value="" placeholder="Wi-Fi Password (optional)">
             </div>
         </div>
+
+        <!-- Voucher Codes Input -->
+        <div class="section">
+            <h2>🎫 Voucher Codes</h2>
+            <div class="form-group">
+                <label>Enter codes (one per line):</label>
+                <textarea id="voucherCodes" rows="10" placeholder="533000&#10;018671&#10;142778&#10;840620&#10;534761"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Or generate random 6-digit codes:</label>
+                <div class="row">
+                    <input type="number" id="randomCount" value="10" min="1" max="100">
+                    <button id="btnGenerate" class="btn btn-secondary">Generate</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Print Options -->
+        <div class="section">
+            <h2>🖨️ Print Options</h2>
+            <div class="checkbox-group">
+                <label>
+                    <input type="checkbox" id="printWifiLogo" checked>
+                    Show Wi-Fi Logo
+                </label>
+            </div>
+            <div class="checkbox-group">
+                <label>
+                    <input type="checkbox" id="printQRCode" checked>
+                    Show QR Code (Wi-Fi)
+                </label>
+            </div>
+            <div class="checkbox-group">
+                <label>
+                    <input type="checkbox" id="printDashedLine" checked>
+                    Dashed separator lines
+                </label>
+            </div>
+            <div class="checkbox-group">
+                <label>
+                    <input type="checkbox" id="printHeader" checked>
+                    Print header text
+                </label>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="section">
+            <button id="btnPrint" class="btn btn-success btn-large">
+                🖨️ Print Vouchers
+            </button>
+            <button id="btnTest" class="btn btn-warning">
+                🧪 Test Print
+            </button>
+            <button id="btnClear" class="btn btn-danger">
+                🗑️ Clear
+            </button>
+        </div>
+
+        <!-- Preview -->
+        <div class="section">
+            <h2>👁️ Preview</h2>
+            <div id="preview" class="preview-box"></div>
+        </div>
     </div>
 
-    <!-- Print Button -->
-    <button id="btnPrint" class="btn-print" onclick="printVoucher()">
-        🖨️ PRINT လုပ်မည်
-    </button>
-</div>
-
-<script src="script.js"></script>
+    <script src="script.js"></script>
 </body>
 </html>
