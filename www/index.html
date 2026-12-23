@@ -28,20 +28,15 @@
   </style>
 </head>
 <body>
-
   <div class="card">
     <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
     <div id="btStatus" class="status">အဆင်သင့်ဖြစ်ပါပြီ - ခလုတ်ကို နှိပ်ပါ</div>
-    <button type="button" class="action-btn btn-bt" id="btnScan">Bluetooth Printer ရှာမည်</button>
+    <button type="button" class="action-btn btn-bt" onclick="scanDevices()">Bluetooth Printer ရှာမည်</button>
     <div id="deviceSelectBox" style="display:none; margin-top:8px;">
       <label>Printer ရွေးချယ်ပါ:</label>
       <div class="row">
-        <div style="flex:2;">
-          <select id="deviceList"></select>
-        </div>
-        <div style="flex:1;">
-          <button type="button" class="action-btn btn-print" style="padding:9px;" id="btnConnect">ချိတ်မည်</button>
-        </div>
+        <div style="flex:2;"><select id="deviceList"></select></div>
+        <div style="flex:1;"><button type="button" class="action-btn btn-print" style="padding:9px;" onclick="connectDevice()">ချိတ်မည်</button></div>
       </div>
     </div>
   </div>
@@ -51,7 +46,7 @@
     <div class="row">
       <div>
         <label>စာရွက်အရွယ်အစား (48mm × အနံ):</label>
-        <select id="paperHeight">
+        <select id="paperHeight" onchange="onSizeChange()">
           <option value="10">48mm × 10mm (အသေးဆုံး)</option>
           <option value="11">48mm × 11mm</option>
           <option value="12" selected>48mm × 12mm (အနေတော်)</option>
@@ -60,15 +55,15 @@
         </select>
       </div>
       <div id="customHeightBox" style="display:none;">
-        <label>အနံ (mm) ရိုက်ထည့်ပါ:</label>
-        <input type="number" id="customHeightMm" value="12" min="8" max="50">
+        <label>အနံ (mm):</label>
+        <input type="number" id="customHeightMm" value="12" min="8" max="50" oninput="drawPreview()">
       </div>
     </div>
 
     <div class="row">
       <div>
         <label>Wi-Fi Logo ဒီဇိုင်း:</label>
-        <select id="logoStyle">
+        <select id="logoStyle" onchange="drawPreview()">
           <option value="waves">1. Classic Wi-Fi Waves</option>
           <option value="badge">2. Black Circle Badge</option>
           <option value="bars">3. Signal Bars Style</option>
@@ -77,7 +72,7 @@
       </div>
       <div>
         <label>စာသား Font အလှ:</label>
-        <select id="fontStyle">
+        <select id="fontStyle" onchange="drawPreview()">
           <option value="sans-serif">Modern Bold (သပ်ရပ်)</option>
           <option value="monospace">Tech Mono (ကုဒ်စာလုံး)</option>
           <option value="Georgia, serif">Classic Serif (ဂန္ထဝင်)</option>
@@ -88,156 +83,120 @@
     </div>
 
     <div class="row">
-      <div>
-        <label>Wi-Fi နာမည်:</label>
-        <input type="text" id="wifiName" value="SAN">
-      </div>
-      <div>
-        <label>Package / Data:</label>
-        <input type="text" id="pkgInfo" value="1.5GB">
-      </div>
-      <div>
-        <label>Device:</label>
-        <input type="text" id="devInfo" value="Device 2">
-      </div>
+      <div><label>Wi-Fi နာမည်:</label><input type="text" id="wifiName" value="SAN" oninput="drawPreview()"></div>
+      <div><label>Package:</label><input type="text" id="pkgInfo" value="1.5GB" oninput="drawPreview()"></div>
+      <div><label>Device:</label><input type="text" id="devInfo" value="Device 2" oninput="drawPreview()"></div>
     </div>
   </div>
 
   <div class="card">
     <div class="tabs">
-      <button type="button" id="tabText" class="tab-btn active">Text ကိုယ်တိုင်ရိုက်မည်</button>
-      <button type="button" id="tabFile" class="tab-btn">Excel / CSV ဖိုင်ထည့်မည်</button>
+      <button type="button" id="tabText" class="tab-btn active" onclick="setMode('text')">Text ကိုယ်တိုင်ရိုက်မည်</button>
+      <button type="button" id="tabFile" class="tab-btn" onclick="setMode('file')">Excel / CSV ဖိုင်ထည့်မည်</button>
     </div>
 
     <div id="textModeBox">
       <div class="row">
-        <div style="flex:2;">
-          <label>Voucher Code / QR ပြောင်းမည့်စာသား:</label>
-          <input type="text" id="customCode" value="262231" placeholder="စာသားရိုက်ထည့်ပါ...">
-        </div>
-        <div style="flex:1;">
-          <label>Time / သက်တမ်း:</label>
-          <input type="text" id="customTime" value="30mins" placeholder="ဥပမာ- 30mins">
-        </div>
+        <div style="flex:2;"><label>Voucher Code / QR စာသား:</label><input type="text" id="customCode" value="262231" oninput="drawPreview()"></div>
+        <div style="flex:1;"><label>Time / သက်တမ်း:</label><input type="text" id="customTime" value="30mins" oninput="drawPreview()"></div>
       </div>
-
       <label>Print ထွက်မည့် ပုံစံနမူနာ (Live Preview):</label>
-      <div class="preview-container">
-        <canvas id="livePreview" width="384" height="96"></canvas>
-      </div>
-      <button type="button" class="action-btn btn-print" id="btnPrintSingle">ဒီပုံစံအတိုင်း Print ထုတ်မည်</button>
+      <div class="preview-container"><canvas id="livePreview" width="384" height="96"></canvas></div>
+      <button type="button" class="action-btn btn-print" onclick="printCustom()">ဒီပုံစံအတိုင်း Print ထုတ်မည်</button>
     </div>
 
     <div id="fileModeBox" style="display:none;">
       <label>Excel (.xlsx) သို့မဟုတ် CSV ဖိုင် ရွေးပါ:</label>
-      <input type="file" id="dataFile" accept=".xlsx,.xls,.csv">
-      <button type="button" id="printAllBtn" class="action-btn btn-all" style="display:none;">အားလုံး တစ်ပြိုင်နက် Print ထုတ်မည်</button>
+      <input type="file" id="dataFile" accept=".xlsx,.xls,.csv" onchange="loadExcel(event)">
+      <button type="button" id="printAllBtn" class="action-btn btn-all" style="display:none;" onclick="printAll()">အားလုံး တစ်ပြိုင်နက် Print ထုတ်မည်</button>
       <div id="voucherList"></div>
     </div>
   </div>
 
-  <canvas id="qrTempCanvas" style="display:none;"></canvas>
+  <canvas id="qrTemp" style="display:none;"></canvas>
   <canvas id="printCanvas" width="384" style="display:none;"></canvas>
 
   <script>
     var isConnected = false;
-    var vouchers = new Array();
+    var voucherList = new Array();
 
-    function getBtPlugin() {
+    function getBt() {
       if (window.bluetoothSerial) return window.bluetoothSerial;
       if (typeof bluetoothSerial !== "undefined") return bluetoothSerial;
-      if (window.cordova && window.cordova.plugins && window.cordova.plugins.bluetoothSerial) {
-        return window.cordova.plugins.bluetoothSerial;
-      }
+      if (window.cordova && window.cordova.plugins && window.cordova.plugins.bluetoothSerial) return window.cordova.plugins.bluetoothSerial;
       return null;
     }
 
-    function scanPairedDevices() {
-      var statusEl = document.getElementById("btStatus");
-      var bt = getBtPlugin();
-      if (!bt) {
-        statusEl.innerText = "Error: Bluetooth စနစ် အဆင်သင့်မဖြစ်သေးပါ";
-        return;
-      }
-      statusEl.innerText = "Pair လုပ်ထားသော Printer များ ရှာနေပါသည်...";
-      bt.list(
-        function(devices) {
-          var select = document.getElementById("deviceList");
-          select.innerHTML = "";
-          if (!devices || devices.length === 0) {
-            statusEl.innerText = "Pair လုပ်ထားသော Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting ထဲမှာ CY-BX58D-EF20 ကို နှိပ်ပြီး Pair အရင်လုပ်ပါ။";
-            return;
-          }
-          for (var i = 0; i < devices.length; i++) {
-            var dev = devices.slice(i, i + 1).pop();
-            var opt = document.createElement("option");
-            opt.value = dev.address || dev.id;
-            opt.text = (dev.name || "Printer") + " (" + opt.value + ")";
-            select.appendChild(opt);
-          }
-          document.getElementById("deviceSelectBox").style.display = "block";
-          statusEl.innerText = "Printer တွေ့ပါပြီ! ရွေးချယ်ပြီး 'ချိတ်မည်' ကို နှိပ်ပါ";
-        },
-        function(err) {
-          statusEl.innerText = "Bluetooth Error: " + JSON.stringify(err);
+    function scanDevices() {
+      var st = document.getElementById("btStatus");
+      var bt = getBt();
+      if (!bt) { st.innerText = "Error: Bluetooth Plugin မတွေ့ပါ"; return; }
+      st.innerText = "Pair လုပ်ထားသော Printer များ ရှာနေပါသည်...";
+      bt.list(function(list) {
+        var sel = document.getElementById("deviceList");
+        sel.innerHTML = "";
+        if (!list || list.length === 0) {
+          st.innerText = "Pair လုပ်ထားသော Printer မတွေ့ပါ";
+          return;
         }
-      );
+        for (var i = 0; i < list.length; i++) {
+          var d = list.slice(i, i + 1).pop();
+          var opt = document.createElement("option");
+          opt.value = d.address || d.id;
+          opt.text = (d.name || "Printer") + " (" + opt.value + ")";
+          sel.appendChild(opt);
+        }
+        document.getElementById("deviceSelectBox").style.display = "block";
+        st.innerText = "Printer တွေ့ပါပြီ! ရွေးချယ်ပြီး 'ချိတ်မည်' ကို နှိပ်ပါ";
+      }, function(e) {
+        st.innerText = "Bluetooth Error: " + JSON.stringify(e);
+      });
     }
 
-    function connectSelectedDevice() {
-      var address = document.getElementById("deviceList").value;
-      var statusEl = document.getElementById("btStatus");
-      var bt = getBtPlugin();
-      if (!address || !bt) return;
-      statusEl.innerText = "Printer နှင့် ချိတ်ဆက်နေပါသည်...";
-      bt.connect(
-        address,
-        function() {
-          isConnected = true;
-          statusEl.innerText = "✅ Printer ချိတ်ဆက်ပြီးပါပြီ! Print ထုတ်နိုင်ပါပြီ";
-        },
-        function(err) {
-          isConnected = false;
-          statusEl.innerText = "❌ ချိတ်ဆက်မှု မအောင်မြင်ပါ: " + JSON.stringify(err);
-        }
-      );
+    function connectDevice() {
+      var addr = document.getElementById("deviceList").value;
+      var st = document.getElementById("btStatus");
+      var bt = getBt();
+      if (!addr || !bt) return;
+      st.innerText = "ချိတ်ဆက်နေပါသည်...";
+      bt.connect(addr, function() {
+        isConnected = true;
+        st.innerText = "✅ Printer ချိတ်ဆက်ပြီးပါပြီ! Print ထုတ်နိုင်ပါပြီ";
+      }, function(e) {
+        isConnected = false;
+        st.innerText = "❌ ချိတ်မရပါ: " + JSON.stringify(e);
+      });
     }
 
-    function getCanvasHeightPx() {
-      var val = document.getElementById("paperHeight").value;
-      var mm = val === "custom" ? (parseFloat(document.getElementById("customHeightMm").value) || 12) : parseFloat(val);
+    function onSizeChange() {
+      var v = document.getElementById("paperHeight").value;
+      document.getElementById("customHeightBox").style.display = v === "custom" ? "block" : "none";
+      drawPreview();
+    }
+
+    function setMode(m) {
+      document.getElementById("tabText").className = m === "text" ? "tab-btn active" : "tab-btn";
+      document.getElementById("tabFile").className = m === "file" ? "tab-btn active" : "tab-btn";
+      document.getElementById("textModeBox").style.display = m === "text" ? "block" : "none";
+      document.getElementById("fileModeBox").style.display = m === "file" ? "block" : "none";
+    }
+
+    function getHeightPx() {
+      var v = document.getElementById("paperHeight").value;
+      var mm = v === "custom" ? (parseFloat(document.getElementById("customHeightMm").value) || 12) : parseFloat(v);
       return Math.max(64, Math.round(mm * 8));
     }
 
-    function drawWifiLogo(ctx, style, cx, cy, scale) {
+    function drawLogo(ctx, style, cx, cy, s) {
       if (style === "none") return;
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.scale(scale, scale);
-
+      ctx.scale(s, s);
       if (style === "waves") {
-        ctx.strokeStyle = "#000";
-        ctx.lineWidth = 2.2;
-        ctx.lineCap = "round";
-        var rList = new Array(12, 8, 4);
-        for (var i = 0; i < rList.length; i++) {
-          var r = rList.slice(i, i + 1).pop();
-          ctx.beginPath();
-          ctx.arc(0, 4, r, Math.PI * 1.25, Math.PI * 1.75);
-          ctx.stroke();
-        }
-        ctx.fillStyle = "#000";
-        ctx.beginPath();
-        ctx.arc(0, 6, 1.8, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.strokeStyle = "#000"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.arc(0, 4, 12, Math.PI * 1.25, Math.PI * 1.75); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 4, 8, Math.PI * 1.25, Math.PI * 1.75); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 4, 4, Math.PI * 1.25, Math.PI * 1.75); ctx.stroke();
+        ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(0, 6, 1.8, 0, Math.PI * 2); ctx.fill();
       } else if (style === "badge") {
-        ctx.fillStyle = "#000";
-        ctx.beginPath();
-        ctx.arc(0, 0, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#fff";
-        ctx.lineWidth = 1.8;
-        ctx.lineCap = "round";
-        var bList = new Array(8, 5, 2.5);
-        for (var j = 0; j < bList.length; j++) {
-          var br = bList.slice(j, j + 1).pop();
+        ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
