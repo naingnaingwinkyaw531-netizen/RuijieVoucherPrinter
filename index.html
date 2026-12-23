@@ -1,1 +1,121 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bluetooth 58mm Printer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
 
+<!-- ========== Section 1: Bluetooth Printer Connection ========== -->
+<div class="card">
+    <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
+    <p class="subtitle">အဆင်သင့်ဖြစ်ပါပြီ - ခလုတ်ကို နှိပ်ပါ</p>
+    <button id="btnConnect" class="btn-primary" onclick="connectPrinter()">
+        🔵 Bluetooth Printer ရှာဖွေ
+    </button>
+    <div id="printerStatus" class="status"></div>
+    <div id="deviceList" class="device-list"></div>
+</div>
+
+<!-- ========== Section 2: Wi-Fi Voucher Label Settings ========== -->
+<div class="card">
+    <h2>2. တစ်ရှူးအရွယ်အစား နှင့် ဒီဇိုင်း ရွေးချယ်ရန်</h2>
+
+    <!-- Label Size -->
+    <label><strong>တစ်ရှူးအရွယ်အစား (48mm × အနံ):</strong></label>
+    <select id="labelSize">
+        <option value="48x12">48mm × 12mm (အနေတော်)</option>
+        <option value="48x15">48mm × 15mm</option>
+        <option value="48x20">48mm × 20mm</option>
+        <option value="48x25">48mm × 25mm</option>
+        <option value="48x30">48mm × 30mm</option>
+    </select>
+
+    <!-- Logo & Font -->
+    <div class="row">
+        <div class="col">
+            <label><strong>Wi-Fi Logo ဒီဇိုင်း:</strong></label>
+            <select id="wifiLogo">
+                <option value="classic">1. Classic Wi-Fi Wave</option>
+                <option value="modern">2. Modern Wi-Fi Icon</option>
+                <option value="minimal">3. Minimal Lines</option>
+                <option value="none">❌ Logo မထည့်</option>
+            </select>
+        </div>
+        <div class="col">
+            <label><strong>စာသား Font အလှ:</strong></label>
+            <select id="fontStyle">
+                <option value="bold">Modern Bold (ထပ်ရ)</option>
+                <option value="normal">Normal</option>
+                <option value="condensed">Condensed</option>
+                <option value="large">Large Text</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Wi-Fi Details -->
+    <div class="row three-col">
+        <div class="col">
+            <label><strong>Wi-Fi နာမည်:</strong></label>
+            <input type="text" id="wifiName" placeholder="SAN" value="SAN">
+        </div>
+        <div class="col">
+            <label><strong>Package:</strong></label>
+            <input type="text" id="package" placeholder="1.5GB" value="1.5GB">
+        </div>
+        <div class="col">
+            <label><strong>Device:</strong></label>
+            <input type="text" id="device" placeholder="Device 2" value="Device 2">
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="row action-buttons">
+        <button class="btn-primary btn-large" onclick="printFromText()">
+            📝 Text ကိုယ်တိုင်ရိုက်မည်
+        </button>
+        <button class="btn-secondary btn-large" onclick="document.getElementById('fileInput').click()">
+            📊 Excel / CSV စီင်ထည့်မည်
+        </button>
+        <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleFileUpload(event)">
+    </div>
+
+    <!-- Voucher Code & Time -->
+    <div class="row">
+        <div class="col">
+            <label><strong>Voucher Code / QR စာသား:</strong></label>
+            <input type="text" id="voucherCode" placeholder="262231" value="262231">
+        </div>
+        <div class="col">
+            <label><strong>Time / သက်တမ်း:</strong></label>
+            <input type="text" id="validTime" placeholder="30mins" value="30mins">
+        </div>
+    </div>
+
+    <!-- Live Preview -->
+    <label><strong>Print တွက်မည် ပုံစံမူ (Live Preview):</strong></label>
+    <div id="livePreview" class="preview-box">
+        <div class="preview-label">
+            <div class="preview-wifi-icon">📶</div>
+            <div class="preview-text">
+                <div class="preview-title">Wi-Fi Voucher</div>
+                <div class="preview-network">Network: <span id="previewWifi">SAN</span></div>
+                <div class="preview-code">Code: <span id="previewCode">262231</span></div>
+                <div class="preview-package">Package: <span id="previewPkg">1.5GB</span></div>
+                <div class="preview-device">Device: <span id="previewDev">Device 2</span></div>
+                <div class="preview-time">Valid: <span id="previewTime">30mins</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print Button -->
+    <button id="btnPrint" class="btn-print" onclick="printVoucher()">
+        🖨️ PRINT လုပ်မည်
+    </button>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
