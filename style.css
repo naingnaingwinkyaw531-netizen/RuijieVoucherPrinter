@@ -6,252 +6,165 @@
 
 body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background: #f0f2f5;
-    padding: 16px;
-    max-width: 600px;
+    background: #1a1a2e;
+    color: #eee;
+    min-height: 100vh;
+    padding: 20px;
+}
+
+.container {
+    max-width: 500px;
     margin: 0 auto;
 }
 
-.card {
-    background: #fff;
-    border-radius: 12px;
-    padding: 20px;
-    margin-bottom: 16px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+h1 {
+    text-align: center;
+    color: #00d4ff;
+    margin-bottom: 20px;
+    font-size: 1.5em;
 }
 
 h2 {
-    color: #1a73e8;
-    font-size: 18px;
-    margin-bottom: 6px;
-    border-bottom: 2px solid #1a73e8;
-    padding-bottom: 8px;
+    color: #00d4ff;
+    font-size: 1.1em;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #333;
+    padding-bottom: 5px;
 }
 
-.subtitle {
-    color: #d93025;
-    font-size: 14px;
+.section {
+    background: #16213e;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+    border: 1px solid #0f3460;
+}
+
+.form-group {
     margin-bottom: 12px;
 }
 
-label {
+.form-group label {
     display: block;
-    font-size: 14px;
-    color: #333;
-    margin-top: 12px;
-    margin-bottom: 4px;
+    margin-bottom: 5px;
+    font-size: 0.9em;
+    color: #aaa;
 }
 
-select, input[type="text"] {
+.form-group input,
+.form-group select,
+.form-group textarea {
     width: 100%;
-    padding: 10px 12px;
-    border: 1px solid #ddd;
+    padding: 10px;
+    border: 1px solid #0f3460;
     border-radius: 8px;
-    font-size: 15px;
-    background: #fafafa;
-    outline: none;
-    transition: border-color 0.2s;
+    background: #0a0a1a;
+    color: #fff;
+    font-size: 1em;
 }
 
-select:focus, input:focus {
-    border-color: #1a73e8;
-    background: #fff;
+.form-group textarea {
+    font-family: monospace;
+    font-size: 1.1em;
+    resize: vertical;
 }
 
 .row {
     display: flex;
     gap: 10px;
-    margin-top: 8px;
 }
 
-.col {
+.row input {
     flex: 1;
 }
 
-.three-col .col {
-    flex: 1;
-    min-width: 0;
-}
-
-/* Buttons */
-.btn-primary {
-    width: 100%;
-    padding: 14px;
-    background: #1a73e8;
-    color: #fff;
+.btn {
+    padding: 12px 20px;
     border: none;
     border-radius: 8px;
-    font-size: 16px;
+    font-size: 1em;
     font-weight: bold;
     cursor: pointer;
-    transition: background 0.2s;
+    transition: all 0.3s;
+    width: 100%;
+    margin-bottom: 8px;
 }
 
-.btn-primary:hover {
-    background: #1557b0;
+.btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+}
+
+.btn-primary {
+    background: #0066ff;
+    color: white;
+}
+
+.btn-success {
+    background: #00cc66;
+    color: white;
+}
+
+.btn-warning {
+    background: #ff9900;
+    color: white;
+}
+
+.btn-danger {
+    background: #ff3366;
+    color: white;
 }
 
 .btn-secondary {
-    width: 100%;
-    padding: 14px;
-    background: #fff;
-    color: #1a73e8;
-    border: 2px solid #1a73e8;
-    border-radius: 8px;
-    font-size: 15px;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.btn-secondary:hover {
-    background: #e8f0fe;
+    background: #666;
+    color: white;
+    width: auto;
+    padding: 10px 16px;
 }
 
 .btn-large {
-    flex: 1;
-    font-size: 14px;
-    padding: 12px 8px;
-}
-
-.action-buttons {
-    margin-top: 16px;
-}
-
-.btn-print {
-    width: 100%;
+    font-size: 1.2em;
     padding: 16px;
-    background: #34a853;
-    color: #fff;
-    border: none;
-    border-radius: 10px;
-    font-size: 18px;
-    font-weight: bold;
-    cursor: pointer;
-    margin-top: 16px;
-    transition: background 0.2s;
 }
 
-.btn-print:hover {
-    background: #2d8e47;
-}
-
-.btn-print:disabled {
-    background: #ccc;
-    cursor: not-allowed;
-}
-
-/* Status */
 .status {
-    margin-top: 10px;
-    padding: 8px 12px;
-    border-radius: 6px;
-    font-size: 14px;
-    display: none;
+    margin-top: 8px;
+    font-size: 0.9em;
 }
 
 .status.connected {
-    display: block;
-    background: #e6f4ea;
-    color: #1e8e3e;
-    border: 1px solid #34a853;
+    color: #00cc66;
 }
 
-.status.error {
-    display: block;
-    background: #fce8e6;
-    color: #d93025;
-    border: 1px solid #ea4335;
+.status.disconnected {
+    color: #ff3366;
 }
 
-.status.scanning {
-    display: block;
-    background: #e8f0fe;
-    color: #1a73e8;
-    border: 1px solid #4285f4;
+.checkbox-group {
+    margin-bottom: 8px;
 }
 
-/* Device List */
-.device-list {
-    margin-top: 10px;
-}
-
-.device-item {
-    padding: 10px 14px;
-    background: #f8f9fa;
-    border: 1px solid #e0e0e0;
-    border-radius: 8px;
-    margin-bottom: 6px;
-    cursor: pointer;
-    transition: all 0.2s;
+.checkbox-group label {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    gap: 8px;
+    cursor: pointer;
 }
 
-.device-item:hover {
-    background: #e8f0fe;
-    border-color: #1a73e8;
+.checkbox-group input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: #00d4ff;
 }
 
-.device-item.selected {
-    background: #e8f0fe;
-    border-color: #1a73e8;
-    font-weight: bold;
-}
-
-/* Live Preview */
 .preview-box {
-    margin-top: 12px;
-    border: 2px dashed #ccc;
-    border-radius: 10px;
-    padding: 16px;
     background: #fff;
-}
-
-.preview-label {
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
-}
-
-.preview-wifi-icon {
-    font-size: 36px;
-    min-width: 48px;
-    text-align: center;
-}
-
-.preview-text {
-    flex: 1;
-    font-size: 13px;
-    line-height: 1.6;
-}
-
-.preview-title {
-    font-size: 16px;
-    font-weight: bold;
-    color: #1a73e8;
-    margin-bottom: 4px;
-    border-bottom: 1px solid #eee;
-    padding-bottom: 4px;
-}
-
-.preview-code {
-    font-size: 18px;
-    font-weight: bold;
-    color: #333;
-    letter-spacing: 2px;
-    margin: 4px 0;
-}
-
-/* Responsive */
-@media (max-width: 400px) {
-    .row {
-        flex-direction: column;
-        gap: 6px;
-    }
-    
-    .action-buttons {
-        flex-direction: column;
-    }
+    color: #000;
+    padding: 15px;
+    border-radius: 8px;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    min-height: 200px;
+    white-space: pre-wrap;
+    line-height: 1.4;
 }
