@@ -23,7 +23,7 @@
     .btn-bt { background: #0066cc; color: #fff; }
     .btn-print { background: #28a745; color: #fff; }
     .btn-all { background: #ff6600; color: #fff; }
-    .status { font-size: 12px; color: #555; margin-bottom: 8px; }
+    .status { font-size: 12px; color: #333; margin-bottom: 8px; font-weight: bold; }
     .preview-container { background: #dce2e8; padding: 14px; border-radius: 10px; text-align: center; margin-bottom: 10px; overflow-x: auto; }
     canvas#livePreview { background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.2); max-width: 100%; height: auto; }
     .voucher-item { border: 1px solid #ccc; padding: 10px; margin-bottom: 10px; background: #fff; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
@@ -33,7 +33,7 @@
 
   <div class="card">
     <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
-    <div id="btStatus" class="status">အရင်ဆုံး ဖုန်း Bluetooth Setting ထဲမှာ CY-BX58D-EF20 ကို Pair လုပ်ထားပါ</div>
+    <div id="btStatus" class="status">အဆင်သင့်ဖြစ်ပါပြီ - အောက်ပါခလုတ်ကို နှိပ်ပါ</div>
     <button class="action-btn btn-bt" onclick="scanPairedDevices()">Bluetooth Printer ရှာမည်</button>
     <div id="deviceSelectBox" style="display:none; margin-top:8px;">
       <label>Printer ရွေးချယ်ပါ:</label>
@@ -168,51 +168,55 @@
     }
 
     function scanPairedDevices() {
+      var statusEl = document.getElementById('btStatus');
       if (typeof bluetoothSerial === 'undefined') {
+        statusEl.innerText = "Error: Bluetooth စနစ် မတွေ့ပါ";
         alert("Bluetooth Plugin မတွေ့ပါ။");
         return;
       }
-      document.getElementById('btStatus').innerText = "Pair လုပ်ထားသော Bluetooth စက်များ ရှာနေပါသည်...";
+      statusEl.innerText = "Pair လုပ်ထားသော Bluetooth စက်များ ရှာနေပါသည်...";
       bluetoothSerial.list(
         function(devices) {
           var select = document.getElementById('deviceList');
           select.innerHTML = '';
           if (!devices || devices.length === 0) {
-            document.getElementById('btStatus').innerText = "Pair လုပ်ထားသော Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting ထဲမှာ CY-BX58D-EF20 ကို အရင် Pair လုပ်ပါ။";
+            statusEl.innerText = "Pair လုပ်ထားသော Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting ထဲမှာ CY-BX58D-EF20 ကို နှိပ်ပြီး Pair အရင်လုပ်ပါ။";
             return;
           }
           for (var i = 0; i < devices.length; i++) {
             var dev = devices[i];
             var opt = document.createElement('option');
             opt.value = dev.address || dev.id;
-            opt.text = (dev.name || "Unknown") + " (" + opt.value + ")";
+            opt.text = (dev.name || "Printer") + " (" + opt.value + ")";
             select.appendChild(opt);
           }
           document.getElementById('deviceSelectBox').style.display = 'block';
-          document.getElementById('btStatus').innerText = "Printer ရွေးချယ်ပြီး 'ချိတ်မည်' ကို နှိပ်ပါ";
+          statusEl.innerText = "Printer တွေ့ပါပြီ! ရွေးချယ်ပြီး 'ချိတ်မည်' ကို နှိပ်ပါ";
         },
         function(err) {
-          document.getElementById('btStatus').innerText = "Error: App Info > Permissions > Nearby devices ကို Allow ပေးပါ (" + err + ")";
+          statusEl.innerText = "Error: " + err;
         }
       );
     }
 
     function connectSelectedDevice() {
       var address = document.getElementById('deviceList').value;
+      var statusEl = document.getElementById('btStatus');
       if (!address) return;
-      document.getElementById('btStatus').innerText = "Printer နှင့် ချိတ်ဆက်နေပါသည်...";
+      statusEl.innerText = "Printer နှင့် ချိတ်ဆက်နေပါသည်...";
       bluetoothSerial.connect(
         address,
         function() {
           isConnected = true;
-          document.getElementById('btStatus').innerText = "✅ Printer ချိတ်ဆက်ပြီးပါပြီ!";
+          statusEl.innerText = "✅ Printer ချိတ်ဆက်ပြီးပါပြီ! Print ထုတ်နိုင်ပါပြီ";
         },
         function(err) {
           isConnected = false;
-          document.getElementById('btStatus').innerText = "❌ ချိတ်ဆက်မှု မအောင်မြင်ပါ: " + err;
+          statusEl.innerText = "❌ ချိတ်ဆက်မှု မအောင်မြင်ပါ: " + err;
         }
       );
     }
 
     function generateQrCanvas(text, size) {
       return new Promise(function(resolve) {
+        var container = document.getElementById('hiddenQr');
