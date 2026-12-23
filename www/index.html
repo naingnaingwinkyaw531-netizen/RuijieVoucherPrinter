@@ -33,7 +33,7 @@
 
   <div class="card">
     <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
-    <div id="btStatus" class="status">အရင်ဆုံး ဖုန်း Bluetooth Setting ထဲမှာ Printer ကို Pair လုပ်ထားပါ</div>
+    <div id="btStatus" class="status">အရင်ဆုံး ဖုန်း Bluetooth Setting ထဲမှာ CY-BX58D-EF20 ကို Pair လုပ်ထားပါ</div>
     <button class="action-btn btn-bt" onclick="scanPairedDevices()">Bluetooth Printer ရှာမည်</button>
     <div id="deviceSelectBox" style="display:none; margin-top:8px;">
       <label>Printer ရွေးချယ်ပါ:</label>
@@ -142,10 +142,10 @@
   <canvas id="printCanvas" width="384" style="display:none;"></canvas>
 
   <script>
-    let isConnected = false;
-    let vouchers = [];
+    var isConnected = false;
+    var vouchers = [];
 
-    document.addEventListener("DOMContentLoaded", function() {
+    window.addEventListener("load", function() {
       updateLivePreview();
     });
 
@@ -157,13 +157,13 @@
     }
 
     function toggleCustomHeight() {
-      const val = document.getElementById('paperHeight').value;
+      var val = document.getElementById('paperHeight').value;
       document.getElementById('customHeightBox').style.display = val === 'custom' ? 'block' : 'none';
     }
 
     function getCanvasHeightPx() {
-      const val = document.getElementById('paperHeight').value;
-      const mm = val === 'custom' ? (parseFloat(document.getElementById('customHeightMm').value) || 12) : parseFloat(val);
+      var val = document.getElementById('paperHeight').value;
+      var mm = val === 'custom' ? (parseFloat(document.getElementById('customHeightMm').value) || 12) : parseFloat(val);
       return Math.max(64, Math.round(mm * 8));
     }
 
@@ -175,18 +175,19 @@
       document.getElementById('btStatus').innerText = "Pair လုပ်ထားသော Bluetooth စက်များ ရှာနေပါသည်...";
       bluetoothSerial.list(
         function(devices) {
-          const select = document.getElementById('deviceList');
+          var select = document.getElementById('deviceList');
           select.innerHTML = '';
           if (!devices || devices.length === 0) {
             document.getElementById('btStatus').innerText = "Pair လုပ်ထားသော Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting ထဲမှာ CY-BX58D-EF20 ကို အရင် Pair လုပ်ပါ။";
             return;
           }
-          devices.forEach(function(dev) {
-            const opt = document.createElement('option');
+          for (var i = 0; i < devices.length; i++) {
+            var dev = devices[i];
+            var opt = document.createElement('option');
             opt.value = dev.address || dev.id;
             opt.text = (dev.name || "Unknown") + " (" + opt.value + ")";
             select.appendChild(opt);
-          });
+          }
           document.getElementById('deviceSelectBox').style.display = 'block';
           document.getElementById('btStatus').innerText = "Printer ရွေးချယ်ပြီး 'ချိတ်မည်' ကို နှိပ်ပါ";
         },
@@ -197,7 +198,7 @@
     }
 
     function connectSelectedDevice() {
-      const address = document.getElementById('deviceList').value;
+      var address = document.getElementById('deviceList').value;
       if (!address) return;
       document.getElementById('btStatus').innerText = "Printer နှင့် ချိတ်ဆက်နေပါသည်...";
       bluetoothSerial.connect(
