@@ -16,10 +16,10 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
 
       - name: Setup Android SDK
@@ -28,9 +28,16 @@ jobs:
       - name: Install Capacitor & Build Android Project
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "Ruijie Printer" "com.ruijie.voucherprinter" --web-dir=www
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.ruijie.voucherprinter",
+            "appName": "Ruijie Printer",
+            "webDir": "www"
+          }
+          EOF
           npx cap add android
+          npx cap sync android
           sed -i 's/<\/manifest>/<uses-permission android:name="android.permission.BLUETOOTH" \/>\n<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" \/>\n<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" \/>\n<uses-permission android:name="android.permission.BLUETOOTH_SCAN" \/>\n<\/manifest>/g' android/app/src/main/AndroidManifest.xml
 
       - name: Build Debug APK
