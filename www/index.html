@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ruijie Voucher Printer</title>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    body { font-family: sans-serif; padding: 16px; background: #f4f6f8; color: #222; }
+    .card { background: #fff; padding: 16px; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 16px; }
+    h2 { margin-top: 0; font-size: 18px; color: #0066cc; }
+    label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
+    input[type="text"], input[type="file"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; margin-bottom: 12px; }
+    button { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; margin-bottom: 8px; }
+    .btn-bt { background: #0066cc; color: #fff; }
+    .btn-print { background: #28a745; color: #fff; }
+    .status { font-size: 13px; color: #555; margin-bottom: 8px; }
+    .voucher-item { border: 1px dashed #999; padding: 12px; margin-bottom: 10px; text-align: center; background: #fff; border-radius: 8px; }
+    .qr-box { display: flex; justify-content: center; margin: 8px 0; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
+    <div id="btStatus" class="status">Printer မချိတ်ဆက်ရသေးပါ</div>
+    <button class="btn-bt" onclick="connectPrinter()">Bluetooth Printer ရှာမည်</button>
+  </div>
+
+  <div class="card">
+    <h2>2. Wi-Fi အချက်အလက်နှင့် CSV ဖိုင်ရွေးရန်</h2>
+    <label>Wi-Fi နာမည် (SSID):</label>
+    <input type="text" id="wifiName" value="Free Wi-Fi" placeholder="Wi-Fi နာမည် ရိုက်ထည့်ပါ">
+
+    <label>Ruijie CSV ဖိုင် ရွေးပါ (Col A: Code, Col B: Duration):</label>
+    <input type="file" id="csvFile" accept=".csv" onchange="handleCSV(event)">
+  </div>
+
+  <div id="voucherList"></div>
+  <canvas id="printCanvas" width="384" style="display:none;"></canvas>
+
+  <script>
+    let printCharacteristic = null;
+    let vouchers = [];
+
+    async function connectPrinter() {
+      try {
+        document.getElementById('btStatus').innerText = "Bluetooth ရှာနေပါသည်...";
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2']
+        });
+        const server = await device.gatt.connect();
+        const services = await server.getPrimaryServices();
+        for (const service of services) {
+          const chars = await service.getCharacteristics();
+          for (const char of chars) {
+            if (char.properties.write || char.properties.writeWithoutResponse) {
+              printCharacteristic = char;
+              break;
+            }
+          }
+          if (printCharacteristic) break;
+        }
+        document.getElementById('btStatus').innerText = "ချိတ်ဆက်ပြီး: " + device.name;
+      } catch (err) {
+        document.getElementById('btStatus').innerText = "ချိတ်ဆက်မှု မအောင်မြင်ပါ: " + err.message;
+      }
+    }
+
+    function handleCSV(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const lines = e.target.result.split(/\r?\n/);
+        vouchers = [];
+        const listDiv = document.getElementById('voucherList');
+        listDiv.innerHTML = '';
+
+        lines.forEach((line, index) => {
+          if (!line.trim()) return;
+          const cols = line.split(',');
+          const code = cols[0] ? cols[0].replace(/"/g, '').trim() : '';
+          const duration = cols[1] ? cols[1].replace(/"/g, '').trim() : '';
+          if (index === 0 && code.toLowerCase().includes('code')) return;
+          if (!code) return;
+
+          vouchers.push({ code, duration });
+          const item = document.createElement('div');
+          item.className = 'voucher-item';
+          item.innerHTML = `
+            <div><strong>📶 ${document.getElementById('wifiName').value}</strong></div>
+            <div class="qr-box" id="qr-${index}"></div>
+            <div style="font-size:18px;font-weight:bold;">${code}</div>
+            <div style="font-size:13px;color:#555;">သက်တမ်း: ${duration}</div>
+            <button class="btn-print" style="margin-top:8px;" onclick="printVoucher('${code}', '${duration}', ${index})">Print ထုတ်မည်</button>
+          `;
+          listDiv.appendChild(item);
+          new QRCode(document.getElementById(`qr-${index}`), { text: code, width: 120, height: 120 });
+        });
+      };
+      reader.readAsText(file);
+    }
+
+    async function printVoucher(code, duration, index) {
+      if (!printCharacteristic) {
+        alert("Bluetooth Printer အရင်ချိတ်ဆက်ပေးပါ!");
+        return;
+      }
+      const ssid = document.getElementById('wifiName').value || "Wi-Fi";
+      const canvas = document.getElementById('printCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.height = 360;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#000000";
+      ctx.textAlign = "center";
+
+      // Wi-Fi Icon & Name
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText("(( Wi-Fi ))", 192, 35);
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillText(ssid, 192, 68);
+
+      // Draw QR from DOM
+      const qrImg = document.querySelector(`#qr-${index} img`);
+      if (qrImg) {
+        ctx.drawImage(qrImg, 112, 85, 160, 160);
+      }
+
+      // Voucher Code & Duration
+      ctx.font = "bold 28px monospace";
+      ctx.fillText(code, 192, 280);
+      ctx.font = "18px sans-serif";
+      ctx.fillText("Duration: " + duration, 192, 312);
+      ctx.fillText("------------------------", 192, 340);
+
+      const escposData = canvasToEscPos(canvas);
+      const chunkSize = 100;
+      for (let i = 0; i < escposData.length; i += chunkSize) {
+        const chunk = escposData.slice(i, i + chunkSize);
+        await printCharacteristic.writeValue(chunk);
+      }
+    }
+
+    function canvasToEscPos(canvas) {
+      const width = canvas.width;
+      const height = canvas.height;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.getImageData(0, 0, width, height).data;
+      const bytesPerLine = width / 8;
+      const buffer = [0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, bytesPerLine & 0xFF, (bytesPerLine >> 8) & 0xFF, height & 0xFF, (height >> 8) & 0xFF];
+
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < bytesPerLine; x++) {
+          let byte = 0;
+          for (let bit = 0; bit < 8; bit++) {
+            const px = (y * width + (x * 8 + bit)) * 4;
+            const brightness = (imgData[px] + imgData[px + 1] + imgData[px + 2]) / 3;
+            if (brightness < 128) byte |= (1 << (7 - bit));
+          }
+          buffer.push(byte);
+        }
+      }
+      buffer.push(0x0A, 0x0A, 0x0A);
+      return new Uint8Array(buffer);
+    }
+  </script>
+</body>
+</html>
