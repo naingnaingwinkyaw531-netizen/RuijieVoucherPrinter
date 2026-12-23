@@ -7,18 +7,21 @@
   <script src="https://cloudflare.com"></script>
   <script src="https://cloudflare.com"></script>
   <style>
-    body { font-family: sans-serif; padding: 16px; background: #f4f6f8; color: #222; }
-    .card { background: #fff; padding: 16px; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 16px; }
-    h2 { margin-top: 0; font-size: 18px; color: #0066cc; }
-    label { display: block; font-weight: bold; margin-bottom: 6px; font-size: 14px; }
-    input[type="text"], input[type="file"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; margin-bottom: 12px; }
+    body { font-family: sans-serif; padding: 16px; background: #f0f2f5; color: #222; }
+    .card { background: #fff; padding: 16px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 16px; }
+    h2 { margin-top: 0; font-size: 17px; color: #0066cc; }
+    label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 13px; color: #444; }
+    input[type="text"], input[type="file"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; margin-bottom: 10px; font-size: 14px; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
     button { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; margin-bottom: 8px; }
     .btn-bt { background: #0066cc; color: #fff; }
-    .btn-print { background: #28a745; color: #fff; }
+    .btn-print { background: #28a745; color: #fff; padding: 8px; font-size: 14px; margin-top: 8px; }
     .btn-all { background: #ff6600; color: #fff; }
     .status { font-size: 13px; color: #555; margin-bottom: 8px; }
-    .voucher-item { border: 1px dashed #999; padding: 12px; margin-bottom: 10px; text-align: center; background: #fff; border-radius: 8px; }
-    .qr-box { display: flex; justify-content: center; margin: 8px 0; }
+    .voucher-item { border: 1.5px solid #222; padding: 10px; margin-bottom: 12px; background: #fff; border-radius: 10px; }
+    .preview-box { display: flex; align-items: center; justify-content: space-between; text-align: left; }
+    .qr-box img { width: 70px; height: 70px; }
   </style>
 </head>
 <body>
@@ -30,12 +33,27 @@
   </div>
 
   <div class="card">
-    <h2>2. Wi-Fi အချက်အလက်နှင့် ဖိုင်ရွေးရန်</h2>
-    <label>Wi-Fi နာမည် (SSID):</label>
-    <input type="text" id="wifiName" value="SAN" placeholder="Wi-Fi နာမည် ရိုက်ထည့်ပါ">
-
-    <label>Excel (.xlsx) သို့မဟုတ် CSV ဖိုင် ရွေးပါ:</label>
-    <input type="file" id="dataFile" accept=".xlsx,.xls,.csv" onchange="handleFile(event)">
+    <h2>2. Ticket အချက်အလက်နှင့် Excel ဖိုင်ရွေးရန်</h2>
+    <div class="row">
+      <div>
+        <label>Wi-Fi နာမည်:</label>
+        <input type="text" id="wifiName" value="SAN">
+      </div>
+      <div>
+        <label>Data / Package:</label>
+        <input type="text" id="pkgInfo" value="1.5GB">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Device အရေအတွက်:</label>
+        <input type="text" id="devInfo" value="Device 2">
+      </div>
+      <div>
+        <label>Excel ဖိုင် (.xlsx / .csv):</label>
+        <input type="file" id="dataFile" accept=".xlsx,.xls,.csv" onchange="handleFile(event)">
+      </div>
+    </div>
     <button id="printAllBtn" class="btn-all" style="display:none;" onclick="printAllVouchers()">အားလုံး တစ်ပြိုင်နက် Print ထုတ်မည်</button>
   </div>
 
@@ -95,17 +113,28 @@
           const itemIndex = vouchers.length;
           vouchers.push({ code, duration, index: itemIndex });
 
+          const pkg = document.getElementById('pkgInfo').value;
+          const dev = document.getElementById('devInfo').value;
+          const wifi = document.getElementById('wifiName').value;
+
           const item = document.createElement('div');
           item.className = 'voucher-item';
           item.innerHTML = `
-            <div><strong>📶 ${document.getElementById('wifiName').value}</strong></div>
-            <div class="qr-box" id="qr-${itemIndex}"></div>
-            <div style="font-size:18px;font-weight:bold;">${code}</div>
-            <div style="font-size:13px;color:#555;">သက်တမ်း: ${duration}</div>
-            <button class="btn-print" style="margin-top:8px;" onclick="printVoucher('${code}', '${duration}', ${itemIndex})">Print ထုတ်မည်</button>
+            <div class="preview-box">
+              <div>
+                <div style="font-size:12px;">${dev} &nbsp; <strong>${pkg}</strong></div>
+                <div style="font-size:13px; margin-top:4px;">Time: <strong>${duration}</strong></div>
+              </div>
+              <div style="text-align:center;">
+                <div style="font-size:12px; font-weight:bold;">📶 ${wifi}</div>
+                <div style="font-size:20px; font-weight:bold; font-family:monospace;">${code}</div>
+              </div>
+              <div class="qr-box" id="qr-${itemIndex}"></div>
+            </div>
+            <button class="btn-print" onclick="printVoucher('${code}', '${duration}', ${itemIndex})">Print ထုတ်မည်</button>
           `;
           listDiv.appendChild(item);
-          new QRCode(document.getElementById(`qr-${itemIndex}`), { text: code, width: 120, height: 120 });
+          new QRCode(document.getElementById(`qr-${itemIndex}`), { text: code, width: 100, height: 100 });
         });
 
         if (vouchers.length > 0) {
@@ -123,8 +152,25 @@
       }
       for (const v of vouchers) {
         await printVoucher(v.code, v.duration, v.index);
-        await new Promise(r => setTimeout(r, 800));
+        await new Promise(r => setTimeout(r, 900));
       }
+    }
+
+    function drawWifiIcon(ctx, cx, cy) {
+      ctx.save();
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = "round";
+      [14, 9, 4].forEach(r => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, Math.PI * 1.25, Math.PI * 1.75);
+        ctx.stroke();
+      });
+      ctx.fillStyle = "#000000";
+      ctx.beginPath();
+      ctx.arc(cx, cy + 2, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     async function printVoucher(code, duration, index) {
@@ -132,31 +178,80 @@
         alert("Bluetooth Printer အရင်ချိတ်ဆက်ပေးပါ!");
         return;
       }
-      const ssid = document.getElementById('wifiName').value || "Wi-Fi";
+      const ssid = document.getElementById('wifiName').value || "SAN";
+      const pkg = document.getElementById('pkgInfo').value || "";
+      const dev = document.getElementById('devInfo').value || "";
+
       const canvas = document.getElementById('printCanvas');
       const ctx = canvas.getContext('2d');
-      canvas.height = 360;
+      canvas.height = 155;
 
+      // White background
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Ticket Rounded Border
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(4, 4, 376, 126, 12);
+      ctx.stroke();
+
+      // Vertical Divider before QR
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(272, 8);
+      ctx.lineTo(272, 126);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Left Section: Device, Package Badge & Time
       ctx.fillStyle = "#000000";
-      ctx.textAlign = "center";
+      ctx.textAlign = "left";
+      ctx.font = "bold 15px sans-serif";
+      ctx.fillText(dev, 14, 32);
 
-      ctx.font = "bold 24px sans-serif";
-      ctx.fillText("(( Wi-Fi ))", 192, 35);
-      ctx.font = "bold 22px sans-serif";
-      ctx.fillText(ssid, 192, 68);
-
-      const qrImg = document.querySelector(`#qr-${index} img`);
-      if (qrImg) {
-        ctx.drawImage(qrImg, 112, 85, 160, 160);
+      // Black Pill Badge for Package (e.g. 1.5GB)
+      if (pkg) {
+        ctx.fillStyle = "#000000";
+        ctx.beginPath();
+        ctx.roundRect(14, 44, 82, 26, 6);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(pkg, 55, 62);
       }
 
-      ctx.font = "bold 28px monospace";
-      ctx.fillText(code, 192, 280);
-      ctx.font = "18px sans-serif";
-      ctx.fillText("Duration: " + duration, 192, 312);
-      ctx.fillText("------------------------", 192, 340);
+      ctx.fillStyle = "#000000";
+      ctx.textAlign = "left";
+      ctx.font = "bold 16px sans-serif";
+      ctx.fillText("Time " + duration, 14, 102);
+
+      // Center Section: Wi-Fi Icon + SSID & Big Voucher Code
+      drawWifiIcon(ctx, 165, 32);
+      ctx.textAlign = "left";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText(ssid, 185, 34);
+
+      ctx.textAlign = "center";
+      ctx.font = "bold 30px monospace";
+      ctx.fillText(code, 185, 88);
+
+      // Right Section: QR Code
+      const qrImg = document.querySelector(`#qr-${index} img`);
+      if (qrImg) {
+        ctx.drawImage(qrImg, 280, 17, 94, 94);
+      }
+
+      // Bottom Cut Line
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(4, 144);
+      ctx.lineTo(380, 144);
+      ctx.stroke();
+      ctx.setLineDash([]);
 
       const escposData = canvasToEscPos(canvas);
       const chunkSize = 100;
@@ -166,28 +261,3 @@
       }
     }
 
-    function canvasToEscPos(canvas) {
-      const width = canvas.width;
-      const height = canvas.height;
-      const ctx = canvas.getContext('2d');
-      const imgData = ctx.getImageData(0, 0, width, height).data;
-      const bytesPerLine = width / 8;
-      const buffer = [0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, bytesPerLine & 0xFF, (bytesPerLine >> 8) & 0xFF, height & 0xFF, (height >> 8) & 0xFF];
-
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < bytesPerLine; x++) {
-          let byte = 0;
-          for (let bit = 0; bit < 8; bit++) {
-            const px = (y * width + (x * 8 + bit)) * 4;
-            const brightness = (imgData[px] + imgData[px + 1] + imgData[px + 2]) / 3;
-            if (brightness < 128) byte |= (1 << (7 - bit));
-          }
-          buffer.push(byte);
-        }
-      }
-      buffer.push(0x0A, 0x0A, 0x0A);
-      return new Uint8Array(buffer);
-    }
-  </script>
-</body>
-</html>
