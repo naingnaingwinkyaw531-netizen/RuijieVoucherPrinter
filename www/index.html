@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ruijie Printer</title>
-  <script src="https://cloudflare.com"></script>
-  <script src="https://cloudflare.com"></script>
+  <script src="qrcode.min.js"></script>
+  <script src="xlsx.full.min.js"></script>
   <style>
     body { font-family: sans-serif; padding: 14px; background: #eef1f5; color: #222; margin: 0; }
     .card { background: #fff; padding: 14px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 14px; }
@@ -136,12 +136,12 @@
     </div>
   </div>
 
-  <div id="hiddenQr" style="display:none;"></div>
+  <canvas id="qrTempCanvas" style="display:none;"></canvas>
   <canvas id="printCanvas" width="384" style="display:none;"></canvas>
 
   <script>
     var isConnected = false;
-    var vouchers = [];
+    var vouchers = new Array();
 
     function getBtPlugin() {
       if (window.bluetoothSerial) return window.bluetoothSerial;
@@ -156,8 +156,7 @@
       var statusEl = document.getElementById("btStatus");
       var bt = getBtPlugin();
       if (!bt) {
-        statusEl.innerText = "Error: Bluetooth Plugin မတွေ့ပါ (APK ပြန်ထုတ်ရန် လိုအပ်ပါသည်)";
-        alert("Bluetooth Plugin မတွေ့ပါ");
+        statusEl.innerText = "Error: Bluetooth စနစ် အဆင်သင့်မဖြစ်သေးပါ";
         return;
       }
       statusEl.innerText = "Pair လုပ်ထားသော Printer များ ရှာနေပါသည်...";
@@ -166,13 +165,14 @@
           var select = document.getElementById("deviceList");
           select.innerHTML = "";
           if (!devices || devices.length === 0) {
-            statusEl.innerText = "Pair လုပ်ထားသော Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting ထဲမှာ CY-BX58D-EF20 ကို အရင် Pair လုပ်ပါ။";
+            statusEl.innerText = "Pair လုပ်ထားသော Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting ထဲမှာ CY-BX58D-EF20 ကို နှိပ်ပြီး Pair အရင်လုပ်ပါ။";
             return;
           }
           for (var i = 0; i < devices.length; i++) {
+            var dev = devices.slice(i, i + 1).pop();
             var opt = document.createElement("option");
-            opt.value = devices[i].address || devices[i].id;
-            opt.text = (devices[i].name || "Printer") + " (" + opt.value + ")";
+            opt.value = dev.address || dev.id;
+            opt.text = (dev.name || "Printer") + " (" + opt.value + ")";
             select.appendChild(opt);
           }
           document.getElementById("deviceSelectBox").style.display = "block";
@@ -194,7 +194,7 @@
         address,
         function() {
           isConnected = true;
-          statusEl.innerText = "✅ Printer ချိတ်ဆက်ပြီးပါပြီ!";
+          statusEl.innerText = "✅ Printer ချိတ်ဆက်ပြီးပါပြီ! Print ထုတ်နိုင်ပါပြီ";
         },
         function(err) {
           isConnected = false;
@@ -209,26 +209,6 @@
       return Math.max(64, Math.round(mm * 8));
     }
 
-    function generateQrCanvas(text, size) {
-      return new Promise(function(resolve) {
-        var container = document.getElementById("hiddenQr");
-        container.innerHTML = "";
-        if (typeof QRCode === "undefined") {
-          resolve(null);
-          return;
-        }
-        new QRCode(container, {
-          text: text || " ",
-          width: size,
-          height: size,
-          correctLevel: QRCode.CorrectLevel.M
-        });
-        setTimeout(function() {
-          resolve(container.querySelector("canvas"));
-        }, 60);
-      });
-    }
-
     function drawWifiLogo(ctx, style, cx, cy, scale) {
       if (style === "none") return;
       ctx.save();
@@ -241,4 +221,24 @@
         ctx.lineCap = "round";
         var rList = new Array(12, 8, 4);
         for (var i = 0; i < rList.length; i++) {
+          var r = rList.slice(i, i + 1).pop();
+          ctx.beginPath();
+          ctx.arc(0, 4, r, Math.PI * 1.25, Math.PI * 1.75);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#000";
+        ctx.beginPath();
+        ctx.arc(0, 6, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (style === "badge") {
+        ctx.fillStyle = "#000";
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = "round";
+        var bList = new Array(8, 5);
+        for (var j = 0; j < bList.length; j++) {
+          var br = bList.slice(j, j + 1).pop();
           ctx.beginPath();
