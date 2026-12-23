@@ -34,8 +34,19 @@
   <!-- 1. Bluetooth Connection -->
   <div class="card">
     <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
-    <div id="btStatus" class="status">Printer မချိတ်ဆက်ရသေးပါ</div>
-    <button class="action-btn btn-bt" onclick="connectPrinter()">Bluetooth Printer ရှာမည်</button>
+    <div id="btStatus" class="status">အရင်ဆုံး ဖုန်း Bluetooth Setting ထဲမှာ Printer ကို Pair လုပ်ထားပါ</div>
+    <button class="action-btn btn-bt" onclick="scanPairedDevices()">Bluetooth Printer ရှာမည်</button>
+    <div id="deviceSelectBox" style="display:none; margin-top:8px;">
+      <label>Printer ရွေးချယ်ပါ:</label>
+      <div class="row">
+        <div style="flex:2;">
+          <select id="deviceList"></select>
+        </div>
+        <div style="flex:1;">
+          <button class="action-btn btn-print" style="padding:9px;" onclick="connectSelectedDevice()">ချိတ်မည်</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- 2. Design & Size Settings -->
@@ -108,11 +119,11 @@
       <div class="row">
         <div style="flex:2;">
           <label>Voucher Code / QR ပြောင်းမည့်စာသား:</label>
-          <input type="text" id="customCode" value="qnmi8f" placeholder="စာသားရိုက်ထည့်ပါ..." oninput="updateLivePreview()">
+          <input type="text" id="customCode" value="262231" placeholder="စာသားရိုက်ထည့်ပါ..." oninput="updateLivePreview()">
         </div>
         <div style="flex:1;">
           <label>Time / သက်တမ်း:</label>
-          <input type="text" id="customTime" value="2days" placeholder="ဥပမာ- 2days" oninput="updateLivePreview()">
+          <input type="text" id="customTime" value="30mins" placeholder="ဥပမာ- 30mins" oninput="updateLivePreview()">
         </div>
       </div>
 
@@ -136,12 +147,12 @@
   <canvas id="printCanvas" width="384" style="display:none;"></canvas>
 
   <script>
-    let printCharacteristic = null;
+    let isConnected = false;
     let vouchers = [];
 
-    window.onload = function() {
+    document.addEventListener("DOMContentLoaded", function() {
       updateLivePreview();
-    };
+    });
 
     function switchMode(mode) {
       document.getElementById('tabText').classList.toggle('active', mode === 'text');
@@ -158,301 +169,50 @@
     function getCanvasHeightPx() {
       const val = document.getElementById('paperHeight').value;
       const mm = val === 'custom' ? (parseFloat(document.getElementById('customHeightMm').value) || 12) : parseFloat(val);
-      // 203 DPI thermal printer = 8 dots per mm
       return Math.max(64, Math.round(mm * 8));
     }
 
-    async function connectPrinter() {
-      try {
-        document.getElementById('btStatus').innerText = "Bluetooth ရှာနေပါသည်...";
-        const device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2']
-        });
-        const server = await device.gatt.connect();
-        const services = await server.getPrimaryServices();
-        for (const service of services) {
-          const chars = await service.getCharacteristics();
-          for (const char of chars) {
-            if (char.properties.write || char.properties.writeWithoutResponse) {
-              printCharacteristic = char;
-              break;
-            }
-          }
-          if (printCharacteristic) break;
-        }
-        document.getElementById('btStatus').innerText = "ချိတ်ဆက်ပြီး: " + device.name;
-      } catch (err) {
-        document.getElementById('btStatus').innerText = "ချိတ်ဆက်မှု မအောင်မြင်ပါ: " + err.message;
-      }
-    }
-
-    function generateQrCanvas(text, size) {
-      return new Promise((resolve) => {
-        const container = document.getElementById('hiddenQr');
-        container.innerHTML = '';
-        new QRCode(container, {
-          text: text || " ",
-          width: size,
-          height: size,
-          correctLevel: QRCode.CorrectLevel.M
-        });
-        setTimeout(() => {
-          const qrCanvas = container.querySelector('canvas');
-          resolve(qrCanvas);
-        }, 40);
-      });
-    }
-
-    function drawWifiLogo(ctx, style, cx, cy, scale) {
-      if (style === 'none') return;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(scale, scale);
-
-      if (style === 'waves') {
-        ctx.strokeStyle = "#000";
-        ctx.lineWidth = 2.2;
-        ctx.lineCap = "round";
-        [12, 8, 4].forEach(r => {
-          ctx.beginPath();
-          ctx.arc(0, 4, r, Math.PI * 1.25, Math.PI * 1.75);
-          ctx.stroke();
-        });
-        ctx.fillStyle = "#000";
-        ctx.beginPath();
-        ctx.arc(0, 6, 1.8, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (style === 'badge') {
-        ctx.fillStyle = "#000";
-        ctx.beginPath();
-        ctx.arc(0, 0, 11, 0, Math.PI * 2);
-        ctx.fill();
-
-    <div class="row">
-      <div>
-        <label>Wi-Fi နာမည်:</label>
-        <input type="text" id="wifiName" value="SAN">
-      </div>
-      <div>
-        <label>Data / Package:</label>
-        <input type="text" id="pkgInfo" value="1.5GB">
-      </div>
-    </div>
-    <div class="row">
-      <div>
-        <label>Device အရေအတွက်:</label>
-        <input type="text" id="devInfo" value="Device 2">
-      </div>
-      <div>
-        <label>Excel ဖိုင် (.xlsx / .csv):</label>
-        <input type="file" id="dataFile" accept=".xlsx,.xls,.csv" onchange="handleFile(event)">
-      </div>
-    </div>
-    <button id="printAllBtn" class="btn-all" style="display:none;" onclick="printAllVouchers()">အားလုံး တစ်ပြိုင်နက် Print ထုတ်မည်</button>
-  </div>
-
-  <div id="voucherList"></div>
-  <canvas id="printCanvas" width="384" style="display:none;"></canvas>
-
-  <script>
-    let printCharacteristic = null;
-    let vouchers = [];
-
-    async function connectPrinter() {
-      try {
-        document.getElementById('btStatus').innerText = "Bluetooth ရှာနေပါသည်...";
-        const device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2']
-        });
-        const server = await device.gatt.connect();
-        const services = await server.getPrimaryServices();
-        for (const service of services) {
-          const chars = await service.getCharacteristics();
-          for (const char of chars) {
-            if (char.properties.write || char.properties.writeWithoutResponse) {
-              printCharacteristic = char;
-              break;
-            }
-          }
-          if (printCharacteristic) break;
-        }
-        document.getElementById('btStatus').innerText = "ချိတ်ဆက်ပြီး: " + device.name;
-      } catch (err) {
-        document.getElementById('btStatus').innerText = "ချိတ်ဆက်မှု မအောင်မြင်ပါ: " + err.message;
-      }
-    }
-
-    function handleFile(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const data = new Uint8Array(e.target.result);
-        const workbook = XLSX.read(data, { type: 'array' });
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-
-        vouchers = [];
-        const listDiv = document.getElementById('voucherList');
-        listDiv.innerHTML = '';
-
-        rows.forEach((cols, index) => {
-          if (!cols || cols.length === 0) return;
-          const code = cols[0] ? String(cols[0]).trim() : '';
-          const duration = cols[1] ? String(cols[1]).trim() : '';
-          if (index === 0 && (code.toLowerCase().includes('code') || code.toLowerCase().includes('voucher'))) return;
-          if (!code) return;
-
-          const itemIndex = vouchers.length;
-          vouchers.push({ code, duration, index: itemIndex });
-
-          const pkg = document.getElementById('pkgInfo').value;
-          const dev = document.getElementById('devInfo').value;
-          const wifi = document.getElementById('wifiName').value;
-
-          const item = document.createElement('div');
-          item.className = 'voucher-item';
-          item.innerHTML = `
-            <div class="preview-box">
-              <div>
-                <div style="font-size:12px;">${dev} &nbsp; <strong>${pkg}</strong></div>
-                <div style="font-size:13px; margin-top:4px;">Time: <strong>${duration}</strong></div>
-              </div>
-              <div style="text-align:center;">
-                <div style="font-size:12px; font-weight:bold;">📶 ${wifi}</div>
-                <div style="font-size:20px; font-weight:bold; font-family:monospace;">${code}</div>
-              </div>
-              <div class="qr-box" id="qr-${itemIndex}"></div>
-            </div>
-            <button class="btn-print" onclick="printVoucher('${code}', '${duration}', ${itemIndex})">Print ထုတ်မည်</button>
-          `;
-          listDiv.appendChild(item);
-          new QRCode(document.getElementById(`qr-${itemIndex}`), { text: code, width: 100, height: 100 });
-        });
-
-        if (vouchers.length > 0) {
-          document.getElementById('printAllBtn').style.display = 'block';
-          document.getElementById('printAllBtn').innerText = `အားလုံး (${vouchers.length} ခု) တစ်ပြိုင်နက် Print ထုတ်မည်`;
-        }
-      };
-      reader.readAsArrayBuffer(file);
-    }
-
-    async function printAllVouchers() {
-      if (!printCharacteristic) {
-        alert("Bluetooth Printer အရင်ချိတ်ဆက်ပေးပါ!");
+    function scanPairedDevices() {
+      if (typeof bluetoothSerial === 'undefined') {
+        alert("Bluetooth စနစ် အဆင်သင့်မဖြစ်သေးပါ (APK အသစ်ပြန်ထုတ်ရန် လိုအပ်ပါသည်)");
         return;
       }
-      for (const v of vouchers) {
-        await printVoucher(v.code, v.duration, v.index);
-        await new Promise(r => setTimeout(r, 900));
-      }
+      document.getElementById('btStatus').innerText = "Pair လုပ်ထားသော Bluetooth စက်များ ရှာနေပါသည်...";
+      bluetoothSerial.list(
+        function(devices) {
+          const select = document.getElementById('deviceList');
+          select.innerHTML = '';
+          if (!devices || devices.length === 0) {
+            document.getElementById('btStatus').innerText = "Pair လုပ်ထားသော Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting ထဲမှာ အရင် Pair လုပ်ပါ။";
+            return;
+          }
+          devices.forEach(dev => {
+            const opt = document.createElement('option');
+            opt.value = dev.address || dev.id;
+            opt.text = (dev.name || "Unknown") + " (" + opt.value + ")";
+            select.appendChild(opt);
+          });
+          document.getElementById('deviceSelectBox').style.display = 'block';
+          document.getElementById('btStatus').innerText = "Printer ရွေးချယ်ပြီး 'ချိတ်မည်' ကို နှိပ်ပါ";
+        },
+        function(err) {
+          document.getElementById('btStatus').innerText = "Bluetooth ဖွင့်ထားကြောင်း စစ်ဆေးပါ: " + err;
+        }
+      );
     }
 
-    function drawWifiIcon(ctx, cx, cy) {
-      ctx.save();
-      ctx.strokeStyle = "#000000";
-      ctx.lineWidth = 2.5;
-      ctx.lineCap = "round";
-      [14, 9, 4].forEach(r => {
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, Math.PI * 1.25, Math.PI * 1.75);
-        ctx.stroke();
-      });
-      ctx.fillStyle = "#000000";
-      ctx.beginPath();
-      ctx.arc(cx, cy + 2, 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    async function printVoucher(code, duration, index) {
-      if (!printCharacteristic) {
-        alert("Bluetooth Printer အရင်ချိတ်ဆက်ပေးပါ!");
-        return;
-      }
-      const ssid = document.getElementById('wifiName').value || "SAN";
-      const pkg = document.getElementById('pkgInfo').value || "";
-      const dev = document.getElementById('devInfo').value || "";
-
-      const canvas = document.getElementById('printCanvas');
-      const ctx = canvas.getContext('2d');
-      canvas.height = 155;
-
-      // White background
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Ticket Rounded Border
-      ctx.strokeStyle = "#000000";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.roundRect(4, 4, 376, 126, 12);
-      ctx.stroke();
-
-      // Vertical Divider before QR
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(272, 8);
-      ctx.lineTo(272, 126);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Left Section: Device, Package Badge & Time
-      ctx.fillStyle = "#000000";
-      ctx.textAlign = "left";
-      ctx.font = "bold 15px sans-serif";
-      ctx.fillText(dev, 14, 32);
-
-      // Black Pill Badge for Package (e.g. 1.5GB)
-      if (pkg) {
-        ctx.fillStyle = "#000000";
-        ctx.beginPath();
-        ctx.roundRect(14, 44, 82, 26, 6);
-        ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 16px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(pkg, 55, 62);
-      }
-
-      ctx.fillStyle = "#000000";
-      ctx.textAlign = "left";
-      ctx.font = "bold 16px sans-serif";
-      ctx.fillText("Time " + duration, 14, 102);
-
-      // Center Section: Wi-Fi Icon + SSID & Big Voucher Code
-      drawWifiIcon(ctx, 165, 32);
-      ctx.textAlign = "left";
-      ctx.font = "bold 18px sans-serif";
-      ctx.fillText(ssid, 185, 34);
-
-      ctx.textAlign = "center";
-      ctx.font = "bold 30px monospace";
-      ctx.fillText(code, 185, 88);
-
-      // Right Section: QR Code
-      const qrImg = document.querySelector(`#qr-${index} img`);
-      if (qrImg) {
-        ctx.drawImage(qrImg, 280, 17, 94, 94);
-      }
-
-      // Bottom Cut Line
-      ctx.setLineDash([6, 6]);
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(4, 144);
-      ctx.lineTo(380, 144);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      const escposData = canvasToEscPos(canvas);
-      const chunkSize = 100;
-      for (let i = 0; i < escposData.length; i += chunkSize) {
-        const chunk = escposData.slice(i, i + chunkSize);
-        await printCharacteristic.writeValue(chunk);
-      }
-    }
-
+    function connectSelectedDevice() {
+      const address = document.getElementById('deviceList').value;
+      if (!address) return;
+      document.getElementById('btStatus').innerText = "Printer နှင့် ချိတ်ဆက်နေပါသည်...";
+      bluetoothSerial.connect(
+        address,
+        function() {
+          isConnected = true;
+          document.getElementById('btStatus').innerText = "✅ Printer ချိတ်ဆက်ပြီးပါပြီ!";
+        },
+        function(err) {
+          isConnected = false;
+          document.getElementById('btStatus').innerText = "❌ ချိတ်ဆက်မှု မအောင်မြင်ပါ: " + err;
+        }
+      );
