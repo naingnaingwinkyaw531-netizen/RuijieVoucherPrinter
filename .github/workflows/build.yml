@@ -15,7 +15,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '20'
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -23,20 +23,174 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Build Capacitor Android
+      - name: Generate App & Build Android APK
         run: |
+          mkdir -p www
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init RuijiePrinter com.ruijie.printer --web-dir www
-          npx cap add android
-          npx cap sync android
-          sed -i 's/<\/manifest>/<uses-permission android:name="android.permission.BLUETOOTH" \/><uses-permission android:name="android.permission.BLUETOOTH_ADMIN" \/><uses-permission android:name="android.permission.BLUETOOTH_CONNECT" \/><uses-permission android:name="android.permission.BLUETOOTH_SCAN" \/><\/manifest>/g' android/app/src/main/AndroidManifest.xml
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 cordova-plugin-bluetooth-serial qrcode xlsx
+          cp node_modules/qrcode/build/qrcode.min.js www/qrcode.min.js
+          cp node_modules/xlsx/dist/xlsx.full.min.js www/xlsx.full.min.js
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: RuijieVoucherPrinter
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          cat << 'EOF' > www/index.html
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Ruijie Printer</title>
+            <script src="qrcode.min.js"></script>
+            <script src="xlsx.full.min.js"></script>
+            <style>
+              body { font-family: sans-serif; padding: 14px; background: #eef1f5; color: #222; margin: 0; }
+              .card { background: #fff; padding: 14px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 14px; }
+              h2 { margin: 0 0 10px 0; font-size: 16px; color: #0056b3; border-bottom: 1px solid #eee; padding-bottom: 6px; }
+              label { display: block; font-weight: bold; margin-bottom: 4px; font-size: 12px; color: #444; }
+              input, select { width: 100%; padding: 9px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; margin-bottom: 10px; font-size: 13px; background: #fff; }
+              .row { display: flex; gap: 8px; }
+              .row > div { flex: 1; }
+              .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+              .tab-btn { flex: 1; padding: 10px; border: 1px solid #0066cc; background: #fff; color: #0066cc; border-radius: 8px; font-weight: bold; font-size: 13px; }
+              .tab-btn.active { background: #0066cc; color: #fff; }
+              .action-btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: bold; margin-bottom: 6px; }
+              .btn-bt { background: #0066cc; color: #fff; }
+              .btn-print { background: #28a745; color: #fff; }
+              .btn-all { background: #ff6600; color: #fff; }
+              .status { font-size: 12px; color: #333; margin-bottom: 8px; font-weight: bold; }
+              .preview-container { background: #dce2e8; padding: 14px; border-radius: 10px; text-align: center; margin-bottom: 10px; overflow-x: auto; }
+              canvas#livePreview { background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.2); max-width: 100%; height: auto; }
+              .voucher-item { border: 1px solid #ccc; padding: 10px; margin-bottom: 10px; background: #fff; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
+            </style>
+          </head>
+          <body>
+            <div class="card">
+              <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
+              <div id="btStatus" class="status">အဆင်သင့်ဖြစ်ပါပြီ - အောက်ပါခလုတ်ကို နှိပ်ပါ</div>
+              <button type="button" class="action-btn btn-bt" id="btnScan">Bluetooth Printer ရှာမည်</button>
+              <div id="deviceSelectBox" style="display:none; margin-top:8px;">
+                <label>Printer ရွေးချယ်ပါ:</label>
+                <div class="row">
+                  <div style="flex:2;"><select id="deviceList"></select></div>
+                  <div style="flex:1;"><button type="button" class="action-btn btn-print" style="padding:9px;" id="btnConnect">ချိတ်မည်</button></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2>2. စာရွက်အရွယ်အစား နှင့် ဒီဇိုင်း ရွေးချယ်ရန်</h2>
+              <div class="row">
+                <div>
+                  <label>စာရွက်အရွယ်အစား (48mm × အနံ):</label>
+                  <select id="paperHeight">
+                    <option value="10">48mm × 10mm (အသေးဆုံး)</option>
+                    <option value="11">48mm × 11mm</option>
+                    <option value="12" selected>48mm × 12mm (အနေတော်)</option>
+                    <option value="16">48mm × 16mm (အကြီး)</option>
+                    <option value="custom">Custom (mm ကိုယ်တိုင်ထည့်မည်)</option>
+                  </select>
+                </div>
+                <div id="customHeightBox" style="display:none;">
+                  <label>အနံ (mm) ရိုက်ထည့်ပါ:</label>
+                  <input type="number" id="customHeightMm" value="12" min="8" max="50">
+                </div>
+              </div>
+
+              <div class="row">
+                <div>
+                  <label>Wi-Fi Logo ဒီဇိုင်း:</label>
+                  <select id="logoStyle">
+                    <option value="waves">1. Classic Wi-Fi Waves</option>
+                    <option value="badge">2. Black Circle Badge</option>
+                    <option value="bars">3. Signal Bars Style</option>
+                    <option value="none">Logo မထည့်ပါ</option>
+                  </select>
+                </div>
+                <div>
+                  <label>စာသား Font အလှ:</label>
+                  <select id="fontStyle">
+                    <option value="sans-serif">Modern Bold (သပ်ရပ်)</option>
+                    <option value="monospace">Tech Mono (ကုဒ်စာလုံး)</option>
+                    <option value="Georgia, serif">Classic Serif (ဂန္ထဝင်)</option>
+                    <option value="'Trebuchet MS', sans-serif">Rounded Clean (ထောင့်ဝိုင်း)</option>
+                    <option value="'Arial Narrow', sans-serif">Condensed (ကျစ်လျစ်)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="row">
+                <div><label>Wi-Fi နာမည်:</label><input type="text" id="wifiName" value="SAN"></div>
+                <div><label>Package / Data:</label><input type="text" id="pkgInfo" value="1.5GB"></div>
+                <div><label>Device:</label><input type="text" id="devInfo" value="Device 2"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="tabs">
+                <button type="button" id="tabText" class="tab-btn active">Text ကိုယ်တိုင်ရိုက်မည်</button>
+                <button type="button" id="tabFile" class="tab-btn">Excel / CSV ဖိုင်ထည့်မည်</button>
+              </div>
+
+              <div id="textModeBox">
+                <div class="row">
+                  <div style="flex:2;"><label>Voucher Code / QR ပြောင်းမည့်စာသား:</label><input type="text" id="customCode" value="262231"></div>
+                  <div style="flex:1;"><label>Time / သက်တမ်း:</label><input type="text" id="customTime" value="30mins"></div>
+                </div>
+                <label>Print ထွက်မည့် ပုံစံနမူနာ (Live Preview):</label>
+                <div class="preview-container"><canvas id="livePreview" width="384" height="96"></canvas></div>
+                <button type="button" class="action-btn btn-print" id="btnPrintSingle">ဒီပုံစံအတိုင်း Print ထုတ်မည်</button>
+              </div>
+
+              <div id="fileModeBox" style="display:none;">
+                <label>Excel (.xlsx) သို့မဟုတ် CSV ဖိုင် ရွေးပါ:</label>
+                <input type="file" id="dataFile" accept=".xlsx,.xls,.csv">
+                <button type="button" id="printAllBtn" class="action-btn btn-all" style="display:none;">အားလုံး တစ်ပြိုင်နက် Print ထုတ်မည်</button>
+                <div id="voucherList"></div>
+              </div>
+            </div>
+
+            <canvas id="qrTempCanvas" style="display:none;"></canvas>
+            <canvas id="printCanvas" width="384" style="display:none;"></canvas>
+
+            <script>
+              var isConnected = false;
+              var vouchers = [];
+
+              function getBtPlugin() {
+                if (window.bluetoothSerial) return window.bluetoothSerial;
+                if (typeof bluetoothSerial !== "undefined") return bluetoothSerial;
+                if (window.cordova && window.cordova.plugins && window.cordova.plugins.bluetoothSerial) {
+                  return window.cordova.plugins.bluetoothSerial;
+                }
+                return null;
+              }
+
+              function scanPairedDevices() {
+                var statusEl = document.getElementById("btStatus");
+                var bt = getBtPlugin();
+                if (!bt) {
+                  statusEl.innerText = "Error: Bluetooth စနစ် မတွေ့ပါ";
+                  return;
+                }
+                statusEl.innerText = "Pair လုပ်ထားသော Printer များ ရှာနေပါသည်...";
+                bt.list(
+                  function(devices) {
+                    var select = document.getElementById("deviceList");
+                    select.innerHTML = "";
+                    if (!devices || devices.length === 0) {
+                      statusEl.innerText = "Pair လုပ်ထားသော Printer မတွေ့ပါ";
+                      return;
+                    }
+                    for (var i = 0; i < devices.length; i++) {
+                      var opt = document.createElement("option");
+                      opt.value = devices[i].address || devices[i].id;
+                      opt.text = (devices[i].name || "Printer") + " (" + opt.value + ")";
+                      select.appendChild(opt);
+                    }
+                    document.getElementById("deviceSelectBox").style.display = "block";
+                    statusEl.innerText = "Printer တွေ့ပါပြီ! ရွေးချယ်ပြီး 'ချိတ်မည်' ကို နှိပ်ပါ";
+                  },
+                  function(err) {
+                    statusEl.innerText = "Bluetooth Error: " + JSON.stringify(err);
+                  }
+                );
+              }
+
