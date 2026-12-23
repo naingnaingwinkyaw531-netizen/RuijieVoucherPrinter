@@ -1,4 +1,4 @@
-name: Build Ruijie Printer APK
+name: Build APK
 
 on:
   workflow_dispatch:
@@ -9,39 +9,31 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 20
 
-      - name: Set up JDK 21
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          java-version: '21'
-          distribution: 'temurin'
+          distribution: temurin
+          java-version: 17
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Capacitor & Build Android Project
+      - name: Build Capacitor Android
         run: |
           npm init -y
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
-          cat << 'EOF' > capacitor.config.json
-          {
-            "appId": "com.ruijie.voucherprinter",
-            "appName": "Ruijie Printer",
-            "webDir": "www"
-          }
-          EOF
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init RuijiePrinter com.ruijie.printer --web-dir www
           npx cap add android
           npx cap sync android
-          sed -i 's/<\/manifest>/<uses-permission android:name="android.permission.BLUETOOTH" \/>\n<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" \/>\n<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" \/>\n<uses-permission android:name="android.permission.BLUETOOTH_SCAN" \/>\n<\/manifest>/g' android/app/src/main/AndroidManifest.xml
-
-      - name: Build Debug APK
-        run: |
+          sed -i 's/<\/manifest>/<uses-permission android:name="android.permission.BLUETOOTH" \/><uses-permission android:name="android.permission.BLUETOOTH_ADMIN" \/><uses-permission android:name="android.permission.BLUETOOTH_CONNECT" \/><uses-permission android:name="android.permission.BLUETOOTH_SCAN" \/><\/manifest>/g' android/app/src/main/AndroidManifest.xml
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -49,5 +41,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: RuijieVoucherPrinter-APK
+          name: RuijieVoucherPrinter
           path: android/app/build/outputs/apk/debug/app-debug.apk
