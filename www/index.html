@@ -31,7 +31,6 @@
 </head>
 <body>
 
-  <!-- 1. Bluetooth Connection -->
   <div class="card">
     <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
     <div id="btStatus" class="status">အရင်ဆုံး ဖုန်း Bluetooth Setting ထဲမှာ Printer ကို Pair လုပ်ထားပါ</div>
@@ -49,7 +48,6 @@
     </div>
   </div>
 
-  <!-- 2. Design & Size Settings -->
   <div class="card">
     <h2>2. စာရွက်အရွယ်အစား နှင့် ဒီဇိုင်း ရွေးချယ်ရန်</h2>
     <div class="row">
@@ -107,14 +105,12 @@
     </div>
   </div>
 
-  <!-- 3. Mode Switcher -->
   <div class="card">
     <div class="tabs">
       <button id="tabText" class="tab-btn active" onclick="switchMode('text')">Text ကိုယ်တိုင်ရိုက်မည်</button>
       <button id="tabFile" class="tab-btn" onclick="switchMode('file')">Excel / CSV ဖိုင်ထည့်မည်</button>
     </div>
 
-    <!-- Custom Text Mode -->
     <div id="textModeBox">
       <div class="row">
         <div style="flex:2;">
@@ -134,7 +130,6 @@
       <button class="action-btn btn-print" onclick="printSingleCustom()">ဒီပုံစံအတိုင်း Print ထုတ်မည်</button>
     </div>
 
-    <!-- File Mode -->
     <div id="fileModeBox" style="display:none;">
       <label>Excel (.xlsx) သို့မဟုတ် CSV ဖိုင် ရွေးပါ (Col A: Code, Col B: Time):</label>
       <input type="file" id="dataFile" accept=".xlsx,.xls,.csv" onchange="handleFile(event)">
@@ -174,7 +169,7 @@
 
     function scanPairedDevices() {
       if (typeof bluetoothSerial === 'undefined') {
-        alert("Bluetooth စနစ် အဆင်သင့်မဖြစ်သေးပါ (APK အသစ်ပြန်ထုတ်ရန် လိုအပ်ပါသည်)");
+        alert("Bluetooth Plugin မတွေ့ပါ။");
         return;
       }
       document.getElementById('btStatus').innerText = "Pair လုပ်ထားသော Bluetooth စက်များ ရှာနေပါသည်...";
@@ -183,10 +178,10 @@
           const select = document.getElementById('deviceList');
           select.innerHTML = '';
           if (!devices || devices.length === 0) {
-            document.getElementById('btStatus').innerText = "Pair လုပ်ထားသော Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting ထဲမှာ အရင် Pair လုပ်ပါ။";
+            document.getElementById('btStatus').innerText = "Pair လုပ်ထားသော Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting ထဲမှာ CY-BX58D-EF20 ကို အရင် Pair လုပ်ပါ။";
             return;
           }
-          devices.forEach(dev => {
+          devices.forEach(function(dev) {
             const opt = document.createElement('option');
             opt.value = dev.address || dev.id;
             opt.text = (dev.name || "Unknown") + " (" + opt.value + ")";
@@ -196,7 +191,7 @@
           document.getElementById('btStatus').innerText = "Printer ရွေးချယ်ပြီး 'ချိတ်မည်' ကို နှိပ်ပါ";
         },
         function(err) {
-          document.getElementById('btStatus').innerText = "Bluetooth ဖွင့်ထားကြောင်း စစ်ဆေးပါ: " + err;
+          document.getElementById('btStatus').innerText = "Error: App Info > Permissions > Nearby devices ကို Allow ပေးပါ (" + err + ")";
         }
       );
     }
@@ -216,3 +211,7 @@
           document.getElementById('btStatus').innerText = "❌ ချိတ်ဆက်မှု မအောင်မြင်ပါ: " + err;
         }
       );
+    }
+
+    function generateQrCanvas(text, size) {
+      return new Promise(function(resolve) {
