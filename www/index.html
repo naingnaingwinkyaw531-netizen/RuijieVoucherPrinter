@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ruijie Voucher Printer</title>
   <script src="https://cloudflare.com"></script>
+  <script src="https://cloudflare.com"></script>
   <style>
     body { font-family: sans-serif; padding: 16px; background: #f4f6f8; color: #222; }
     .card { background: #fff; padding: 16px; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 16px; }
@@ -14,6 +15,7 @@
     button { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; margin-bottom: 8px; }
     .btn-bt { background: #0066cc; color: #fff; }
     .btn-print { background: #28a745; color: #fff; }
+    .btn-all { background: #ff6600; color: #fff; }
     .status { font-size: 13px; color: #555; margin-bottom: 8px; }
     .voucher-item { border: 1px dashed #999; padding: 12px; margin-bottom: 10px; text-align: center; background: #fff; border-radius: 8px; }
     .qr-box { display: flex; justify-content: center; margin: 8px 0; }
@@ -28,12 +30,13 @@
   </div>
 
   <div class="card">
-    <h2>2. Wi-Fi အချက်အလက်နှင့် CSV ဖိုင်ရွေးရန်</h2>
+    <h2>2. Wi-Fi အချက်အလက်နှင့် ဖိုင်ရွေးရန်</h2>
     <label>Wi-Fi နာမည် (SSID):</label>
-    <input type="text" id="wifiName" value="Free Wi-Fi" placeholder="Wi-Fi နာမည် ရိုက်ထည့်ပါ">
+    <input type="text" id="wifiName" value="SAN" placeholder="Wi-Fi နာမည် ရိုက်ထည့်ပါ">
 
-    <label>Ruijie CSV ဖိုင် ရွေးပါ (Col A: Code, Col B: Duration):</label>
-    <input type="file" id="csvFile" accept=".csv" onchange="handleCSV(event)">
+    <label>Excel (.xlsx) သို့မဟုတ် CSV ဖိုင် ရွေးပါ:</label>
+    <input type="file" id="dataFile" accept=".xlsx,.xls,.csv" onchange="handleFile(event)">
+    <button id="printAllBtn" class="btn-all" style="display:none;" onclick="printAllVouchers()">အားလုံး တစ်ပြိုင်နက် Print ထုတ်မည်</button>
   </div>
 
   <div id="voucherList"></div>
@@ -68,39 +71,60 @@
       }
     }
 
-    function handleCSV(event) {
+    function handleFile(event) {
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = function(e) {
-        const lines = e.target.result.split(/\r?\n/);
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+
         vouchers = [];
         const listDiv = document.getElementById('voucherList');
         listDiv.innerHTML = '';
 
-        lines.forEach((line, index) => {
-          if (!line.trim()) return;
-          const cols = line.split(',');
-          const code = cols[0] ? cols[0].replace(/"/g, '').trim() : '';
-          const duration = cols[1] ? cols[1].replace(/"/g, '').trim() : '';
-          if (index === 0 && code.toLowerCase().includes('code')) return;
+        rows.forEach((cols, index) => {
+          if (!cols || cols.length === 0) return;
+          const code = cols[0] ? String(cols[0]).trim() : '';
+          const duration = cols[1] ? String(cols[1]).trim() : '';
+          if (index === 0 && (code.toLowerCase().includes('code') || code.toLowerCase().includes('voucher'))) return;
           if (!code) return;
 
-          vouchers.push({ code, duration });
+          const itemIndex = vouchers.length;
+          vouchers.push({ code, duration, index: itemIndex });
+
           const item = document.createElement('div');
           item.className = 'voucher-item';
           item.innerHTML = `
             <div><strong>📶 ${document.getElementById('wifiName').value}</strong></div>
-            <div class="qr-box" id="qr-${index}"></div>
+            <div class="qr-box" id="qr-${itemIndex}"></div>
             <div style="font-size:18px;font-weight:bold;">${code}</div>
             <div style="font-size:13px;color:#555;">သက်တမ်း: ${duration}</div>
-            <button class="btn-print" style="margin-top:8px;" onclick="printVoucher('${code}', '${duration}', ${index})">Print ထုတ်မည်</button>
+            <button class="btn-print" style="margin-top:8px;" onclick="printVoucher('${code}', '${duration}', ${itemIndex})">Print ထုတ်မည်</button>
           `;
           listDiv.appendChild(item);
-          new QRCode(document.getElementById(`qr-${index}`), { text: code, width: 120, height: 120 });
+          new QRCode(document.getElementById(`qr-${itemIndex}`), { text: code, width: 120, height: 120 });
         });
+
+        if (vouchers.length > 0) {
+          document.getElementById('printAllBtn').style.display = 'block';
+          document.getElementById('printAllBtn').innerText = `အားလုံး (${vouchers.length} ခု) တစ်ပြိုင်နက် Print ထုတ်မည်`;
+        }
       };
-      reader.readAsText(file);
+      reader.readAsArrayBuffer(file);
+    }
+
+    async function printAllVouchers() {
+      if (!printCharacteristic) {
+        alert("Bluetooth Printer အရင်ချိတ်ဆက်ပေးပါ!");
+        return;
+      }
+      for (const v of vouchers) {
+        await printVoucher(v.code, v.duration, v.index);
+        await new Promise(r => setTimeout(r, 800));
+      }
     }
 
     async function printVoucher(code, duration, index) {
@@ -118,19 +142,16 @@
       ctx.fillStyle = "#000000";
       ctx.textAlign = "center";
 
-      // Wi-Fi Icon & Name
       ctx.font = "bold 24px sans-serif";
       ctx.fillText("(( Wi-Fi ))", 192, 35);
       ctx.font = "bold 22px sans-serif";
       ctx.fillText(ssid, 192, 68);
 
-      // Draw QR from DOM
       const qrImg = document.querySelector(`#qr-${index} img`);
       if (qrImg) {
         ctx.drawImage(qrImg, 112, 85, 160, 160);
       }
 
-      // Voucher Code & Duration
       ctx.font = "bold 28px monospace";
       ctx.fillText(code, 192, 280);
       ctx.font = "18px sans-serif";
