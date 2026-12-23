@@ -27,9 +27,9 @@ jobs:
         run: |
           mkdir -p www
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 cordova-plugin-bluetooth-serial qrcode xlsx
-          cp node_modules/qrcode/build/qrcode.min.js www/qrcode.min.js
-          cp node_modules/xlsx/dist/xlsx.full.min.js www/xlsx.full.min.js
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 cordova-plugin-bluetooth-serial qrcode@1.5.3 xlsx
+          cp $(find node_modules/qrcode -name "qrcode.min.js" -o -name "qrcode.js" | head -n 1) www/qrcode.min.js
+          cp $(find node_modules/xlsx -name "xlsx.full.min.js" | head -n 1) www/xlsx.full.min.js
           npx cap init RuijiePrinter com.ruijie.printer --web-dir www
           npx cap add android
           npx cap sync android
