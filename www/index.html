@@ -119,7 +119,7 @@
 
   <script>
     var connected = false;
-    var items = [];
+    var items = new Array();
 
     function getBt() {
       if (window.bluetoothSerial) return window.bluetoothSerial;
@@ -144,9 +144,10 @@
           return;
         }
         for (var i = 0; i < list.length; i++) {
+          var d = list.slice(i, i + 1).pop();
           var opt = document.createElement("option");
-          opt.value = list[i].address || list[i].id;
-          opt.text = (list[i].name || "Printer") + " (" + opt.value + ")";
+          opt.value = d.address || d.id;
+          opt.text = (d.name || "Printer") + " (" + opt.value + ")";
           sel.appendChild(opt);
         }
         document.getElementById("devBox").style.display = "block";
