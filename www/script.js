@@ -1,12 +1,18 @@
 let connectedDevice = null;
 let csvVouchers = [];
 
+document.addEventListener("deviceready", function () {
+    const statusEl = document.getElementById("printerStatus");
+    if (statusEl) {
+        statusEl.textContent = "✅ စနစ်အဆင်သင့်ဖြစ်ပါပြီ - ခလုတ်ကို နှိပ်ပါ";
+    }
+}, false);
+
 document.addEventListener("DOMContentLoaded", function () {
     const inputs = [
         { id: "wifiName", target: "previewWifi" },
         { id: "voucherCode", target: "previewCode" },
         { id: "package", target: "previewPkg" },
-        { id: "device", target: "previewDev" },
         { id: "validTime", target: "previewTime" }
     ];
 
@@ -28,7 +34,7 @@ function connectPrinter() {
     const statusEl = document.getElementById("printerStatus");
 
     if (typeof bluetoothSerial === "undefined") {
-        statusEl.innerHTML = "<span style='color:red;'>❌ Cordova Bluetooth Plugin မပါဝင်ပါ (RawBT ဖြင့်သာ Print ထုတ်ပါ)။</span>";
+        statusEl.innerHTML = "<span style='color:#ff5252;'>❌ Bluetooth Plugin မတွေ့ပါ။ GitHub Workflow တွင် cordova-plugin-bluetooth-serial ထည့်သွင်းပြီး APK ပြန်ထုတ်ပါ။</span>";
         return;
     }
 
@@ -57,25 +63,26 @@ function scanBluetoothDevices() {
             bluetoothSerial.list(
                 function (devices) {
                     if (devices.length === 0) {
-                        statusEl.innerHTML = "<span style='color:orange;'>⚠️ Pair လုပ်ထားသော Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting တွင် အရင် Pair လုပ်ပါ။</span>";
+                        statusEl.innerHTML = "<span style='color:#ffb74d;'>⚠️ Pair လုပ်ထားသော Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting တွင် အရင် Pair လုပ်ပါ။</span>";
                         return;
                     }
                     statusEl.innerHTML = "ချိတ်ဆက်မည့် Printer ကို နှိပ်ရွေးပါ:";
                     devices.forEach(dev => {
                         const btn = document.createElement("button");
-                        btn.textContent = "🖨️ " + (dev.name || "Unknown") + " (" + dev.address + ")";
-                        btn.style.cssText = "display:block; width:100%; margin:6px 0; padding:10px; background:#e3f2fd; border:1px solid #2196f3; border-radius:6px; text-align:left; font-weight:bold; color:#000;";
+                        btn.type = "button";
+                        btn.textContent = "🖨️ " + (dev.name || "Unknown Printer") + " (" + dev.address + ")";
+                        btn.style.cssText = "display:block; width:100%; margin:6px 0; padding:12px; background:#e3f2fd; border:2px solid #2196f3; border-radius:6px; text-align:left; font-weight:bold; color:#000;";
                         btn.onclick = () => selectAndConnect(dev);
                         listEl.appendChild(btn);
                     });
                 },
                 function (err) {
-                    statusEl.innerHTML = "<span style='color:red;'>Error: " + err + "</span>";
+                    statusEl.innerHTML = "<span style='color:#ff5252;'>Error: " + err + "</span>";
                 }
             );
         },
         function () {
-            statusEl.innerHTML = "<span style='color:red;'>❌ ဖုန်း Bluetooth ကို အရင်ဖွင့်ပေးပါ။</span>";
+            statusEl.innerHTML = "<span style='color:#ff5252;'>❌ ဖုန်း Bluetooth ကို အရင်ဖွင့်ပေးပါ။</span>";
         }
     );
 }
@@ -83,22 +90,22 @@ function scanBluetoothDevices() {
 // ၂။ Printer နှင့် ချိတ်ဆက်ခြင်း
 function selectAndConnect(device) {
     const statusEl = document.getElementById("printerStatus");
-    statusEl.innerHTML = "⏳ " + device.name + " နှင့် ချိတ်ဆက်နေပါသည်...";
+    statusEl.innerHTML = "⏳ " + (device.name || "Printer") + " နှင့် ချိတ်ဆက်နေပါသည်...";
 
     bluetoothSerial.connect(
         device.address,
         function () {
             connectedDevice = device;
-            statusEl.innerHTML = "<span style='color:lightgreen; font-weight:bold;'>✅ ချိတ်ဆက်ပြီးပါပြီ: " + device.name + "</span>";
+            statusEl.innerHTML = "<span style='color:#69f0ae; font-weight:bold;'>✅ ချိတ်ဆက်ပြီးပါပြီ: " + (device.name || device.address) + "</span>";
             document.getElementById("deviceList").innerHTML = "";
         },
         function (err) {
-            statusEl.innerHTML = "<span style='color:red;'>❌ ချိတ်ဆက်မရပါ (Printer ပါဝါစစ်ပါ): " + err + "</span>";
+            statusEl.innerHTML = "<span style='color:#ff5252;'>❌ ချိတ်ဆက်မရပါ (Printer ပါဝါစစ်ပါ): " + err + "</span>";
         }
     );
 }
 
-// ၃။ CSV ဖိုင်ထည့်သွင်းခြင်း
+// ၃။ CSV ဖိုင်ထည့်သွင်းခြင်း (Column A = Code, Column B = Time)
 function handleFileUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -140,22 +147,27 @@ function printFromText() {
     alert("ကိုယ်တိုင်ရိုက်ထည့်ထားသော Voucher Code တစ်ခုတည်းကို Print ထုတ်ပါမည်။");
 }
 
-// ၄။ ESC/POS Command တည်ဆောက်ခြင်း
-function buildEscPosCommands(pkg, code) {
+// ၄။ 58mm Printer အတွက် ESC/POS Command
+function buildEscPosCommands(wifi, pkg, code, time) {
     const ESC = "\x1B";
     let cmd = "";
 
-    cmd += ESC + "@";
-    cmd += ESC + "3" + "\x14";
-    cmd += ESC + "a" + "\x01";
+    cmd += ESC + "@";               // Printer Reset
+    cmd += ESC + "a" + "\x01";      // Center Align
 
+    // Wi-Fi နာမည်
+    cmd += ESC + "!" + "\x08";      // Bold
+    cmd += "Wi-Fi: " + wifi + "\n";
+
+    // Package နှင့် Voucher Code
     cmd += ESC + "!" + "\x00";
     cmd += pkg + ": ";
-
-    cmd += ESC + "!" + "\x10";
+    cmd += ESC + "!" + "\x10";      // Double Height
     cmd += code + "\n";
 
+    // သက်တမ်း
     cmd += ESC + "!" + "\x00";
+    cmd += "Time: " + time + "\n";
     cmd += "- - - - - - - - - - - - - - - -\n";
 
     return cmd;
@@ -168,17 +180,17 @@ function printVoucher() {
         return;
     }
 
+    const wifi = document.getElementById("wifiName").value || "SAN";
     const pkg = document.getElementById("package").value || "1GB";
-    const singleCode = document.getElementById("voucherCode").value || "262231";
+    const singleCode = document.getElementById("voucherCode").value || "533000";
     const singleTime = document.getElementById("validTime").value || "30mins";
 
     const itemsToPrint = csvVouchers.length > 0 ? csvVouchers : [{ code: singleCode, time: singleTime }];
 
     let fullData = "";
     itemsToPrint.forEach(item => {
-        fullData += buildEscPosCommands(pkg, item.code);
+        fullData += buildEscPosCommands(wifi, pkg, item.code, item.time);
     });
-
     fullData += "\n\n";
 
     bluetoothSerial.write(
