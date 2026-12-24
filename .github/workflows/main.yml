@@ -24,10 +24,11 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Prepare Web Files
+      - name: Backup existing web files
         run: |
-          mkdir -p www
-          cp -f index.html script.js style.css www/ || true
+          mkdir -p web_backup
+          cp -f www/* web_backup/ 2>/dev/null || true
+          cp -f index.html script.js style.css web_backup/ 2>/dev/null || true
 
       - name: Initialize Capacitor and Install Bluetooth Plugin
         run: |
@@ -37,7 +38,12 @@ jobs:
           npx cap init "RuijieVoucherPrinter" "com.ruijie.voucherprinter" --web-dir=www
           npx cap add android
 
-      - name: Add Bluetooth Permissions to AndroidManifest
+      - name: Restore Web Files to www
+        run: |
+          mkdir -p www
+          cp -f web_backup/* www/
+
+      - name: Add Bluetooth Permissions and Sync
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i '/<application/i \
