@@ -1,4 +1,4 @@
-name: Build Android APK with Bluetooth
+name: Build Android APK with Cordova
 
 on:
   push:
@@ -18,53 +18,45 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Setup Java JDK 21
+      - name: Setup Java JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
-      - name: Prepare Web Files
+      - name: Backup Web Files
         run: |
-          mkdir -p www
-          cp -f index.html script.js style.css www/ || true
-          ls -la www/
+          mkdir -p backup_web
+          cp -f www/* backup_web/ 2>/dev/null || true
+          cp -f index.html script.js style.css backup_web/ 2>/dev/null || true
 
-      - name: Setup Capacitor Config and Plugins
+      - name: Create Cordova Project and Add Bluetooth
         run: |
-          npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npm install cordova-plugin-bluetooth-serial
-          cat << 'EOF' > capacitor.config.json
-          {
-            "appId": "com.ruijie.voucherprinter",
-            "appName": "RuijieVoucherPrinter",
-            "webDir": "www",
-            "bundledWebRuntime": false
-          }
-          EOF
-          npx cap add android
+          npm install -g cordova
+          cordova create app_build com.ruijie.voucherprinter RuijieVoucherPrinter
+          cd app_build
+          rm -rf www/*
+          cp -f ../backup_web/* www/
+          cordova platform add android
+          cordova plugin add cordova-plugin-bluetooth-serial
 
-      - name: Add Bluetooth Permissions and Sync
+      - name: Add Android 12+ Bluetooth Permissions
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          MANIFEST="app_build/platforms/android/app/src/main/AndroidManifest.xml"
           sed -i '/<application/i \
           <uses-permission android:name="android.permission.BLUETOOTH" />\
           <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />\
           <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\
           <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />\
           <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />' $MANIFEST
-          npx cap copy android
-          npx cap sync android
 
       - name: Build Debug APK
         run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          cd app_build
+          cordova build android
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: RuijieVoucherPrinter-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: RuijieVoucherPrinter-Cordova-APK
+          path: app_build/platforms/android/app/build/outputs/apk/debug/app-debug.apk
