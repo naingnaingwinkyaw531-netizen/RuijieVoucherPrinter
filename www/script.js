@@ -1,6 +1,21 @@
 let connectedDevice = null;
 let csvVouchers = [];
 
+function updatePreviewQR(text) {
+    const qrContainer = document.getElementById("previewQr");
+    if (!qrContainer) return;
+    qrContainer.innerHTML = "";
+    if (typeof QRCode !== "undefined") {
+        new QRCode(qrContainer, {
+            text: text || "533000",
+            width: 110,
+            height: 110
+        });
+    } else {
+        qrContainer.textContent = "[QR: " + text + "]";
+    }
+}
+
 document.addEventListener("deviceready", function () {
     const statusEl = document.getElementById("printerStatus");
     if (statusEl) {
@@ -24,9 +39,14 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (targetEl) {
                     targetEl.textContent = el.value;
                 }
+                if (item.id === "voucherCode") {
+                    updatePreviewQR(el.value);
+                }
             });
         }
     });
+
+    updatePreviewQR(document.getElementById("voucherCode").value);
 });
 
 // ၁။ Bluetooth Printer ရှာဖွေခြင်း
@@ -34,7 +54,7 @@ function connectPrinter() {
     const statusEl = document.getElementById("printerStatus");
 
     if (typeof bluetoothSerial === "undefined") {
-        statusEl.innerHTML = "<span style='color:#ff5252;'>❌ Bluetooth Plugin မတွေ့ပါ။ GitHub Workflow တွင် cordova-plugin-bluetooth-serial ထည့်သွင်းပြီး APK ပြန်ထုတ်ပါ။</span>";
+        statusEl.innerHTML = "<span style='color:#ff5252;'>❌ Bluetooth Plugin မတွေ့ပါ။</span>";
         return;
     }
 
@@ -63,7 +83,7 @@ function scanBluetoothDevices() {
             bluetoothSerial.list(
                 function (devices) {
                     if (devices.length === 0) {
-                        statusEl.innerHTML = "<span style='color:#ffb74d;'>⚠️ Pair လုပ်ထားသော Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting တွင် အရင် Pair လုပ်ပါ။</span>";
+                        statusEl.innerHTML = "<span style='color:#ffb74d;'>⚠️ Pair လုပ်ထားသော Printer မတွေ့ပါ။</span>";
                         return;
                     }
                     statusEl.innerHTML = "ချိတ်ဆက်မည့် Printer ကို နှိပ်ရွေးပါ:";
@@ -100,12 +120,12 @@ function selectAndConnect(device) {
             document.getElementById("deviceList").innerHTML = "";
         },
         function (err) {
-            statusEl.innerHTML = "<span style='color:#ff5252;'>❌ ချိတ်ဆက်မရပါ (Printer ပါဝါစစ်ပါ): " + err + "</span>";
+            statusEl.innerHTML = "<span style='color:#ff5252;'>❌ ချိတ်ဆက်မရပါ: " + err + "</span>";
         }
     );
 }
 
-// ၃။ CSV ဖိုင်ထည့်သွင်းခြင်း (Column A = Code, Column B = Time)
+// ၃။ CSV ဖိုင်ထည့်သွင်းခြင်း
 function handleFileUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -134,7 +154,8 @@ function handleFileUpload(event) {
             document.getElementById("validTime").value = csvVouchers[0].time;
             document.getElementById("previewCode").textContent = csvVouchers[0].code;
             document.getElementById("previewTime").textContent = csvVouchers[0].time;
-            alert("✅ Voucher စုစုပေါင်း (" + csvVouchers.length + ") ခု ဖတ်ယူပြီးပါပြီ။ PRINT နှိပ်၍ အကုန်ထုတ်နိုင်ပါသည်။");
+            updatePreviewQR(csvVouchers[0].code);
+            alert("✅ Voucher စုစုပေါင်း (" + csvVouchers.length + ") ခု ဖတ်ယူပြီးပါပြီ။");
         } else {
             alert("⚠️ CSV ဖိုင်ထဲတွင် Voucher Code မတွေ့ပါ။");
         }
@@ -147,33 +168,61 @@ function printFromText() {
     alert("ကိုယ်တိုင်ရိုက်ထည့်ထားသော Voucher Code တစ်ခုတည်းကို Print ထုတ်ပါမည်။");
 }
 
-// ၄။ 58mm Printer အတွက် ESC/POS Command
-function buildEscPosCommands(wifi, pkg, code, time) {
-    const ESC = "\x1B";
-    let cmd = "";
-
-    cmd += ESC + "@";               // Printer Reset
-    cmd += ESC + "a" + "\x01";      // Center Align
-
-    // Wi-Fi နာမည်
-    cmd += ESC + "!" + "\x08";      // Bold
-    cmd += "Wi-Fi: " + wifi + "\n";
-
-    // Package နှင့် Voucher Code
-    cmd += ESC + "!" + "\x00";
-    cmd += pkg + ": ";
-    cmd += ESC + "!" + "\x10";      // Double Height
-    cmd += code + "\n";
-
-    // သက်တမ်း
-    cmd += ESC + "!" + "\x00";
-    cmd += "Time: " + time + "\n";
-    cmd += "- - - - - - - - - - - - - - - -\n";
-
-    return cmd;
+// ၄။ စာသားကို Byte Array ပြောင်းခြင်း
+function stringToBytes(str) {
+    const bytes = [];
+    for (let i = 0; i < str.length; i++) {
+        bytes.push(str.charCodeAt(i) & 0xFF);
+    }
+    return bytes;
 }
 
-// ၅။ PRINT ခလုတ်နှိပ်လျှင် အလုပ်လုပ်မည့်အပိုင်း
+// ၅။ ESC/POS QR Code + စာသား Command တည်ဆောက်ခြင်း
+function buildVoucherBytes(wifi, pkg, code, time) {
+    let bytes = [];
+
+    // Printer Reset & Center Align
+    bytes.push(0x1B, 0x40);
+    bytes.push(0x1B, 0x61, 0x01);
+
+    // Wi-Fi နာမည် (Bold)
+    bytes.push(0x1B, 0x21, 0x08);
+    bytes.push(...stringToBytes("Wi-Fi: " + wifi + "\n\n"));
+
+    // --- QR Code Command (GS ( k) ---
+    const qrData = stringToBytes(code);
+    const storeLen = qrData.length + 3;
+    const pL = storeLen & 0xFF;
+    const pH = (storeLen >> 8) & 0xFF;
+
+    // 1. QR Model 2
+    bytes.push(0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00);
+    // 2. QR Size (6 = အလယ်အလတ် အရွယ်အစား၊ ကြီးချင်လျှင် 7 သို့မဟုတ် 8 ပြောင်းပါ)
+    bytes.push(0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x06);
+    // 3. Error Correction Level (L)
+    bytes.push(0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x30);
+    // 4. Store QR Data
+    bytes.push(0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30);
+    bytes.push(...qrData);
+    // 5. Print QR Code
+    bytes.push(0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30);
+    bytes.push(...stringToBytes("\n"));
+
+    // Package နှင့် Voucher Code
+    bytes.push(0x1B, 0x21, 0x00);
+    bytes.push(...stringToBytes(pkg + ": "));
+    bytes.push(0x1B, 0x21, 0x10);
+    bytes.push(...stringToBytes(code + "\n"));
+
+    // သက်တမ်း နှင့် ဖြတ်မျဉ်း
+    bytes.push(0x1B, 0x21, 0x00);
+    bytes.push(...stringToBytes("Time: " + time + "\n"));
+    bytes.push(...stringToBytes("- - - - - - - - - - - - - - - -\n"));
+
+    return bytes;
+}
+
+// ၆။ PRINT ခလုတ်နှိပ်လျှင် အလုပ်လုပ်မည့်အပိုင်း
 function printVoucher() {
     if (!connectedDevice) {
         alert("⚠️ Bluetooth Printer ကို အရင်ချိတ်ဆက်ပေးပါ။");
@@ -187,16 +236,18 @@ function printVoucher() {
 
     const itemsToPrint = csvVouchers.length > 0 ? csvVouchers : [{ code: singleCode, time: singleTime }];
 
-    let fullData = "";
+    let allBytes = [];
     itemsToPrint.forEach(item => {
-        fullData += buildEscPosCommands(wifi, pkg, item.code, item.time);
+        allBytes.push(...buildVoucherBytes(wifi, pkg, item.code, item.time));
     });
-    fullData += "\n\n";
+    allBytes.push(...stringToBytes("\n\n"));
+
+    const buffer = new Uint8Array(allBytes).buffer;
 
     bluetoothSerial.write(
-        fullData,
+        buffer,
         function () {
-            alert("✅ Voucher (" + itemsToPrint.length + ") စောင် Print ထုတ်ပြီးပါပြီ!");
+            alert("✅ Voucher (" + itemsToPrint.length + ") စောင် QR Code နှင့်တကွ Print ထုတ်ပြီးပါပြီ!");
         },
         function (err) {
             alert("❌ Print ထုတ်ရာတွင် Error တက်နေပါသည်: " + err);
