@@ -24,24 +24,26 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Backup existing web files
+      - name: Prepare Web Files
         run: |
-          mkdir -p web_backup
-          cp -f www/* web_backup/ 2>/dev/null || true
-          cp -f index.html script.js style.css web_backup/ 2>/dev/null || true
+          mkdir -p www
+          cp -f index.html script.js style.css www/ || true
+          ls -la www/
 
-      - name: Initialize Capacitor and Install Bluetooth Plugin
+      - name: Setup Capacitor Config and Plugins
         run: |
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npm install cordova-plugin-bluetooth-serial
-          npx cap init "RuijieVoucherPrinter" "com.ruijie.voucherprinter" --web-dir=www
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.ruijie.voucherprinter",
+            "appName": "RuijieVoucherPrinter",
+            "webDir": "www",
+            "bundledWebRuntime": false
+          }
+          EOF
           npx cap add android
-
-      - name: Restore Web Files to www
-        run: |
-          mkdir -p www
-          cp -f web_backup/* www/
 
       - name: Add Bluetooth Permissions and Sync
         run: |
@@ -52,6 +54,7 @@ jobs:
           <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\
           <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />\
           <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />' $MANIFEST
+          npx cap copy android
           npx cap sync android
 
       - name: Build Debug APK
