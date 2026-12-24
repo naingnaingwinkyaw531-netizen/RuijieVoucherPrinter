@@ -1,1 +1,62 @@
+name: Build Android APK with Bluetooth
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prepare Web Files
+        run: |
+          mkdir -p www
+          cp -f index.html script.js style.css www/ || true
+
+      - name: Initialize Capacitor and Install Bluetooth Plugin
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install cordova-plugin-bluetooth-serial
+          npx cap init "RuijieVoucherPrinter" "com.ruijie.voucherprinter" --web-dir=www
+          npx cap add android
+
+      - name: Add Bluetooth Permissions to AndroidManifest
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i '/<application/i \
+          <uses-permission android:name="android.permission.BLUETOOTH" />\
+          <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />\
+          <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\
+          <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />\
+          <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />' $MANIFEST
+          npx cap sync android
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuijieVoucherPrinter-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
 
