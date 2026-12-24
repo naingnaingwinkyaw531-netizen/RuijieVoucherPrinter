@@ -9,18 +9,16 @@
 </head>
 <body>
 
-<!-- ========== Section 1: Bluetooth Printer Connection ========== -->
 <div class="card">
     <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
     <p class="subtitle">အဆင်သင့်ဖြစ်ပါပြီ - ခလုတ်ကို နှိပ်ပါ</p>
-    <button id="btnConnect" class="btn-primary" onclick="connectPrinter()">
+    <button type="button" id="btnConnect" class="btn-primary" onclick="connectPrinter()">
         🔵 Bluetooth Printer ရှာဖွေ
     </button>
     <div id="printerStatus" class="status" style="margin-top:10px;"></div>
     <div id="deviceList" class="device-list" style="margin-top:10px;"></div>
 </div>
 
-<!-- ========== Section 2: Wi-Fi Voucher Label Settings ========== -->
 <div class="card">
     <h2>2. တစ်ရှူးအရွယ်အစား နှင့် ဒီဇိုင်း ရွေးချယ်ရန်</h2>
 
@@ -104,27 +102,28 @@
 </div>
 
 <script>
-let connectedDevice = null;
-let csvVouchers = [];
+var connectedDevice = null;
+var csvVouchers = [];
 
 document.addEventListener("DOMContentLoaded", function () {
-    const pkgInput = document.getElementById("package");
-    const codeInput = document.getElementById("voucherCode");
+    var pkgInput = document.getElementById("package");
+    var codeInput = document.getElementById("voucherCode");
 
     if (pkgInput) {
-        pkgInput.addEventListener("input", () => {
+        pkgInput.addEventListener("input", function () {
             document.getElementById("previewPkg").textContent = pkgInput.value;
         });
     }
     if (codeInput) {
-        codeInput.addEventListener("input", () => {
+        codeInput.addEventListener("input", function () {
             document.getElementById("previewCode").textContent = codeInput.value;
         });
     }
 });
 
 function connectPrinter() {
-    const statusEl = document.getElementById("printerStatus");
+    var statusEl = document.getElementById("printerStatus");
+    statusEl.innerHTML = "⏳ စစ်ဆေးနေပါသည်...";
 
     if (typeof bluetoothSerial === "undefined") {
         statusEl.innerHTML = "<span style='color:red;'>❌ APK အတွင်း၌သာ Bluetooth အလုပ်လုပ်ပါသည်။</span>";
@@ -132,8 +131,8 @@ function connectPrinter() {
     }
 
     if (window.cordova && cordova.plugins && cordova.plugins.permissions) {
-        const permissions = cordova.plugins.permissions;
-        const list = [
+        var permissions = cordova.plugins.permissions;
+        var list = [
             permissions.BLUETOOTH_CONNECT,
             permissions.BLUETOOTH_SCAN,
             permissions.ACCESS_FINE_LOCATION
@@ -149,8 +148,8 @@ function connectPrinter() {
 }
 
 function scanBluetoothDevices() {
-    const statusEl = document.getElementById("printerStatus");
-    const listEl = document.getElementById("deviceList");
+    var statusEl = document.getElementById("printerStatus");
+    var listEl = document.getElementById("deviceList");
 
     statusEl.innerHTML = "🔍 Bluetooth Printer ရှာဖွေနေပါသည်...";
     listEl.innerHTML = "";
@@ -164,14 +163,16 @@ function scanBluetoothDevices() {
                         return;
                     }
                     statusEl.innerHTML = "ချိတ်ဆက်မည့် Printer ကို နှိပ်ရွေးပါ:";
-                    devices.forEach(dev => {
-                        const btn = document.createElement("button");
-                        btn.type = "button";
-                        btn.textContent = "🖨️ " + (dev.name || "Unknown") + " (" + dev.address + ")";
-                        btn.style.cssText = "display:block; width:100%; margin:6px 0; padding:10px; background:#e3f2fd; border:1px solid #2196f3; border-radius:6px; text-align:left; font-weight:bold; color:#000;";
-                        btn.onclick = () => selectAndConnect(dev);
-                        listEl.appendChild(btn);
-                    });
+                    for (var i = 0; i < devices.length; i++) {
+                        (function (dev) {
+                            var btn = document.createElement("button");
+                            btn.type = "button";
+                            btn.textContent = "🖨️ " + (dev.name || "Unknown") + " (" + dev.address + ")";
+                            btn.style.cssText = "display:block; width:100%; margin:6px 0; padding:10px; background:#e3f2fd; border:1px solid #2196f3; border-radius:6px; text-align:left; font-weight:bold; color:#000;";
+                            btn.onclick = function () { selectAndConnect(dev); };
+                            listEl.appendChild(btn);
+                        })(devices[i]);
+                    }
                 },
                 function (err) {
                     statusEl.innerHTML = "<span style='color:red;'>Error: " + err + "</span>";
@@ -185,7 +186,7 @@ function scanBluetoothDevices() {
 }
 
 function selectAndConnect(device) {
-    const statusEl = document.getElementById("printerStatus");
+    var statusEl = document.getElementById("printerStatus");
     statusEl.innerHTML = "⏳ " + device.name + " နှင့် ချိတ်ဆက်နေပါသည်...";
 
     bluetoothSerial.connect(
@@ -202,27 +203,29 @@ function selectAndConnect(device) {
 }
 
 function handleFileUpload(event) {
-    const file = event.target.files[0];
+    var file = event.target.files[0];
     if (!file) return;
 
-    const reader = new FileReader();
+    var reader = new FileReader();
     reader.onload = function (e) {
-        const text = e.target.result;
-        const lines = text.split(/\r?\n/).filter(line => line.trim() !== "");
+        var text = e.target.result;
+        var lines = text.split(/\r?\n/);
         csvVouchers = [];
 
-        lines.forEach((line, idx) => {
-            const cols = line.split(",");
-            const code = cols[0] ? cols[0].replace(/"/g, "").trim() : "";
-            const time = cols[1] ? cols[1].replace(/"/g, "").trim() : document.getElementById("validTime").value;
+        for (var i = 0; i < lines.length; i++) {
+            var line = lines[i].trim();
+            if (!line) continue;
+            var cols = line.split(",");
+            var code = cols[0] ? cols[0].replace(/"/g, "").trim() : "";
+            var time = cols[1] ? cols[1].replace(/"/g, "").trim() : document.getElementById("validTime").value;
 
-            if (idx === 0 && (code.toLowerCase().includes("code") || code.toLowerCase().includes("voucher"))) {
-                return;
+            if (i === 0 && (code.toLowerCase().indexOf("code") !== -1 || code.toLowerCase().indexOf("voucher") !== -1)) {
+                continue;
             }
             if (code) {
                 csvVouchers.push({ code: code, time: time });
             }
-        });
+        }
 
         if (csvVouchers.length > 0) {
             document.getElementById("voucherCode").value = csvVouchers[0].code;
@@ -241,20 +244,20 @@ function printFromText() {
 }
 
 function buildEscPosCommands(pkg, code) {
-    const ESC = "\x1B";
-    let cmd = "";
+    var ESC = "\x1B";
+    var cmd = "";
 
-    cmd += ESC + "@";               // Reset
-    cmd += ESC + "3" + "\x14";      // Line spacing ကျဉ်းခြင်း
-    cmd += ESC + "a" + "\x01";      // Center align
+    cmd += ESC + "@";
+    cmd += ESC + "3" + "\x14";
+    cmd += ESC + "a" + "\x01";
 
-    cmd += ESC + "!" + "\x00";      // Normal font
+    cmd += ESC + "!" + "\x00";
     cmd += pkg + ": ";
 
-    cmd += ESC + "!" + "\x10";      // Double height
+    cmd += ESC + "!" + "\x10";
     cmd += code + "\n";
 
-    cmd += ESC + "!" + "\x00";      // Normal font
+    cmd += ESC + "!" + "\x00";
     cmd += "- - - - - - - - - - - - - - - -\n";
 
     return cmd;
@@ -266,3 +269,4 @@ function printVoucher() {
         return;
     }
 
+    var pkg = document.getElementById("package").value || "1GB";
