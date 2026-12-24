@@ -20,37 +20,7 @@
 </div>
 
 <div class="card">
-    <h2>2. တစ်ရှူးအရွယ်အစား နှင့် ဒီဇိုင်း ရွေးချယ်ရန်</h2>
-
-    <label><strong>တစ်ရှူးအရွယ်အစား (48mm × အနံ):</strong></label>
-    <select id="labelSize">
-        <option value="48x12">48mm × 12mm (အနေတော်)</option>
-        <option value="48x15">48mm × 15mm</option>
-        <option value="48x20">48mm × 20mm</option>
-        <option value="48x25">48mm × 25mm</option>
-        <option value="48x30">48mm × 30mm</option>
-    </select>
-
-    <div class="row">
-        <div class="col">
-            <label><strong>Wi-Fi Logo ဒီဇိုင်း:</strong></label>
-            <select id="wifiLogo">
-                <option value="classic">1. Classic Wi-Fi Wave</option>
-                <option value="modern">2. Modern Wi-Fi Icon</option>
-                <option value="minimal">3. Minimal Lines</option>
-                <option value="none">❌ Logo မထည့်</option>
-            </select>
-        </div>
-        <div class="col">
-            <label><strong>စာသား Font အလှ:</strong></label>
-            <select id="fontStyle">
-                <option value="bold">Modern Bold (ထပ်ရ)</option>
-                <option value="normal">Normal</option>
-                <option value="condensed">Condensed</option>
-                <option value="large">Large Text</option>
-            </select>
-        </div>
-    </div>
+    <h2>2. Wi-Fi Voucher ဒီဇိုင်း နှင့် Print ထုတ်ရန်</h2>
 
     <div class="row three-col">
         <div class="col">
@@ -72,7 +42,7 @@
             📝 Text ကိုယ်တိုင်ရိုက်မည်
         </button>
         <button type="button" class="btn-secondary btn-large" onclick="document.getElementById('fileInput').click()">
-            📊 Excel / CSV စီင်ထည့်မည်
+            📊 Excel / CSV ဖိုင်ထည့်မည်
         </button>
         <input type="file" id="fileInput" accept=".csv,.txt" style="display:none" onchange="handleFileUpload(event)">
     </div>
@@ -88,12 +58,14 @@
         </div>
     </div>
 
-    <label><strong>Print တွက်မည် ပုံစံမူ (Live Preview):</strong></label>
-    <div id="livePreview" class="preview-box" style="padding:10px; text-align:center;">
-        <div style="font-size:16px; color:#000;">
-            <span id="previewPkg">1GB</span>: <strong style="font-size:24px;" id="previewCode">533000</strong>
+    <label><strong>Print ထွက်မည့် ပုံစံနမူနာ (Live Preview):</strong></label>
+    <div id="livePreview" class="preview-box" style="padding:10px; text-align:center; background:#fff; color:#000; border-radius:8px; margin-bottom:15px;">
+        <div style="font-size:13px; font-weight:bold;">📶 <span id="previewWifi">SAN</span></div>
+        <div style="margin:4px auto; width:64px; height:64px; border:2px dashed #333; display:flex; align-items:center; justify-content:center; font-size:11px;">[QR CODE]</div>
+        <div style="font-size:15px;">
+            <span id="previewPkg">1GB</span>: <strong style="font-size:22px;" id="previewCode">533000</strong>
         </div>
-        <div style="color:#555; letter-spacing:2px;">- - - - - - - - - - - - - -</div>
+        <div style="color:#555; letter-spacing:2px; margin-top:4px;">- - - - - - - - - - - - - -</div>
     </div>
 
     <button type="button" id="btnPrint" class="btn-print" onclick="printVoucher()">
@@ -106,9 +78,15 @@ var connectedDevice = null;
 var csvVouchers = [];
 
 document.addEventListener("DOMContentLoaded", function () {
+    var wifiInput = document.getElementById("wifiName");
     var pkgInput = document.getElementById("package");
     var codeInput = document.getElementById("voucherCode");
 
+    if (wifiInput) {
+        wifiInput.addEventListener("input", function () {
+            document.getElementById("previewWifi").textContent = wifiInput.value;
+        });
+    }
     if (pkgInput) {
         pkgInput.addEventListener("input", function () {
             document.getElementById("previewPkg").textContent = pkgInput.value;
@@ -243,30 +221,27 @@ function printFromText() {
     alert("ကိုယ်တိုင်ရိုက်ထည့်ထားသော Voucher Code တစ်ခုတည်းကို Print ထုတ်ပါမည်။");
 }
 
-function buildEscPosCommands(pkg, code) {
+// ကျစ်ကျစ်လျစ်လျစ် QR Code + Package: Code + ဖြတ်ကြောင်းရာ ပါသော ESC/POS Command
+function buildEscPosCommands(wifiName, pkg, code) {
     var ESC = "\x1B";
+    var GS = "\x1D";
     var cmd = "";
 
-    cmd += ESC + "@";
-    cmd += ESC + "3" + "\x14";
-    cmd += ESC + "a" + "\x01";
+    cmd += ESC + "@";               // Printer reset
+    cmd += ESC + "3" + "\x12";      // စာကြောင်းအကွာအဝေး အကျဉ်းဆုံးထားခြင်း (နေရာလွတ်မပိုစေရန်)
+    cmd += ESC + "a" + "\x01";      // စာသားနှင့် QR ကို အလယ်ပို့ခြင်း (Center align)
 
+    // 1. Wi-Fi နာမည် အသေးလေး
     cmd += ESC + "!" + "\x00";
-    cmd += pkg + ": ";
+    cmd += wifiName + "\n";
 
-    cmd += ESC + "!" + "\x10";
-    cmd += code + "\n";
+    // 2. ဂဏန်းနံပါတ်အလိုက် ပြောင်းလဲပေးမည့် QR Code (အနေတော်အရွယ် Size 5)
+    var qrData = String(code);
+    var storeLen = qrData.length + 3;
+    var pL = String.fromCharCode(storeLen % 256);
+    var pH = String.fromCharCode(Math.floor(storeLen / 256));
 
-    cmd += ESC + "!" + "\x00";
-    cmd += "- - - - - - - - - - - - - - - -\n";
-
-    return cmd;
-}
-
-function printVoucher() {
-    if (!connectedDevice) {
-        alert("⚠️ Bluetooth Printer ကို အရင်ချိတ်ဆက်ပေးပါ။");
-        return;
-    }
-
-    var pkg = document.getElementById("package").value || "1GB";
+    cmd += GS + "(k" + "\x04\x00" + "\x31\x41\x32\x00"; // QR Model 2
+    cmd += GS + "(k" + "\x03\x00" + "\x31\x43\x05";     // QR Size = 5 (ကျစ်လျစ်သော အရွယ်အစား)
+    cmd += GS + "(k" + "\x03\x00" + "\x31\x45\x31";     // Error correction M
+    cmd += GS + "(k" + pL + pH + "\x31\x50\x30" + qrData; // Voucher Code ကို QR ထဲထည့်ခြင်း
