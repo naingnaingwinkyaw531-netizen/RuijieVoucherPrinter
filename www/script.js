@@ -1,271 +1,368 @@
 
 "use strict";
 
+// ======================================
+// RUIJIE WIFI VOUCHER PRINTER
+// ======================================
+
 let connectedDevice = null;
 let csvVouchers = [];
 let currentVoucherIndex = 0;
-let isPrinting = false;
 
 const DOTS_PER_MM = 8;
-const PRINT_DELAY = 350;
-const $ = id => document.getElementById(id);
 
-function getVal(id, fallback = "") {
-    const el = $(id);
-    return el ? String(el.value || fallback).trim() : fallback;
+// ======================================
+// HELPER FUNCTIONS
+// ======================================
+
+function val(id, fallback = "") {
+    const el = document.getElementById(id);
+    return el ? el.value : fallback;
 }
 
-function setStatus(message) {
-    const el = $("printerStatus");
+function num(id, fallback) {
+    const n = parseFloat(val(id, fallback));
+    return Number.isFinite(n) ? n : fallback;
+}
+
+function status(message) {
+    const el = document.getElementById("printerStatus");
     if (el) el.textContent = message;
 }
 
-function getDimensions() {
-    const width = Math.min(58, Math.max(20, Number(getVal("paperWidth", "48")) || 48));
-    const preset = getVal("heightPreset", "11");
-    const height = preset === "custom"
-        ? Number(getVal("customHeight", "15")) || 15
-        : Number(preset);
+// ======================================
+// INITIALIZATION
+// ======================================
 
-    return {
-        width: width,
-        height: Math.min(100, Math.max(8, height))
-    };
-}
+document.addEventListener("DOMContentLoaded", function () {
 
-// ================= QR CODE =================
+    const ids = [
+        "paperWidth", "heightPreset", "customHeight",
+        "wifiName", "package", "voucherCode",
+        "validTime", "headerText", "showHeader",
+        "fontSize", "fontStyle", "textYPos", "qrGap"
+    ];
 
-function createQR(text, size) {
-    if (typeof QRious === "undefined") {
-        throw new Error("QR Library မရှိပါ။ Internet ချိတ်ထားပါ။");
-    }
+    ids.forEach(function (id) {
+        const el = document.getElementById(id);
 
-    const qr = new QRious({
-        value: String(text || "123456"),
-        size: size,
-        level: "M",
-        background: "#ffffff",
-        foreground: "#000000"
+        if (el) {
+            el.addEventListener("input", safeRender);
+            el.addEventListener("change", safeRender);
+        }
     });
 
-    return qr.canvas;
-}
+    const heightPreset = document.getElementById("heightPreset");
 
-// ================= DRAW TICKET =================
-
-function drawTicketToCanvas(canvas, voucher) {
-    const ctx = canvas.getContext("2d");
-    const dim = getDimensions();
-
-    const width = Math.round(dim.width * DOTS_PER_MM);
-    const height = Math.round(dim.height * DOTS_PER_MM);
-
-    canvas.width = width;
-    canvas.height = height;
-
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, width, height);
-
-    const showHeader = getVal("showHeader", "1") === "1";
-    const header = getVal("headerText", "WiFi Voucher");
-    const fontMode = getVal("fontSize", "medium");
-    const fontStyle = getVal("fontStyle", "bold");
-    const bold = fontStyle === "bold" ? "bold " : "";
-
-    const gap = Math.max(2, Math.min(20, Number(getVal("qrGap", "6")) || 6));
-
-    const qrSize = Math.min(height - 8, Math.floor(height * 0.88));
-    const qrCanvas = createQR(voucher.code, qrSize);
-
-    const qrX = 3;
-    const qrY = Math.floor((height - qrSize) / 2);
-
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
-
-    const textX = qrX + qrSize + gap;
-    const availableWidth = width - textX - 4;
-
-    if (availableWidth < 20) {
-        throw new Error("စာသားထည့်ရန် နေရာမလုံလောက်ပါ။");
+    if (heightPreset) {
+        heightPreset.addEventListener("change", onHeightPresetChange);
     }
 
-    const scale = fontMode === "small" ? 0.8 :
-                  fontMode === "large" ? 1.15 : 1;
+    onHeightPresetChange();
+    safeRender();
+});
 
-    const smallFont = Math.max(8, Math.floor(height * 0.19 * scale));
-    const bigFont = Math.max(10, Math.floor(height * 0.30 * scale));
-    const headerFont = Math.max(8, Math.floor(height * 0.15));
+document.addEventListener("deviceready", function () {
+    status("✅ အဆင်သင့်ဖြစ်ပါပြီ - Printer ချိတ်ဆက်ပါ");
+    safeRender();
+}, false);
 
-    ctx.fillStyle = "#000000";
-    ctx.textBaseline = "middle";
-
-    function drawFit(text, x, y, maxWidth, fontSize) {
-        let size = fontSize;
-
-        while (size > 6) {
-            ctx.font = bold + size + "px sans-serif";
-            if (ctx.measureText(text).width <= maxWidth) break;
-            size--;
-        }
-
-        ctx.font = bold + size + "px sans-serif";
-        ctx.fillText(text, x, y, maxWidth);
-    }
-
-    const top = showHeader && header ? 0.15 : 0.25;
-    const bottom = 0.85;
-
-    if (showHeader && header) {
-        drawFit(header, textX, height * 0.14, availableWidth, headerFont);
-    }
-
-    drawFit(
-        voucher.wifi + " (" + voucher.pkg + ")",
-        textX, height * top + (showHeader ? height * 0.18 : 0),
-        availableWidth, smallFont
-    );
-
-    drawFit(
-        voucher.code,
-        textX, height * 0.53,
-        availableWidth, bigFont
-    );
-
-    drawFit(
-        voucher.time,
-        textX, height * bottom,
-        availableWidth, smallFont
-    );
-
-    ctx.fillRect(0, height - 2, width, 2);
-}
-
-// ================= PREVIEW =================
-
-function getCurrentVoucher() {
-    if (csvVouchers.length > 0) {
-        return csvVouchers[currentVoucherIndex] || csvVouchers[0];
-    }
-
-    return {
-        code: getVal("voucherCode", "256425"),
-        wifi: getVal("wifiName", "SAN"),
-        pkg: getVal("package", "1GB"),
-        time: getVal("validTime", "30mins")
-    };
-}
-
-function safeRender() {
-    try {
-        const canvas = $("ticketCanvas");
-        if (!canvas) return;
-
-        drawTicketToCanvas(canvas, getCurrentVoucher());
-
-        const previewInfo = $("previewInfo");
-        if (previewInfo) {
-            previewInfo.textContent = csvVouchers.length
-                ? "Voucher " + (currentVoucherIndex + 1) + " / " + csvVouchers.length
-                : "Manual Voucher Preview";
-        }
-    } catch (error) {
-        setStatus("Preview Error: " + error.message);
-    }
-}
-
-// ================= HEIGHT =================
+// ======================================
+// PAPER SIZE
+// ======================================
 
 function onHeightPresetChange() {
-    const box = $("customHeightBox");
+
+    const preset = val("heightPreset", "11");
+    const box = document.getElementById("customHeightBox");
 
     if (box) {
         box.style.display =
-            getVal("heightPreset", "11") === "custom" ? "block" : "none";
+            preset === "custom" ? "block" : "none";
     }
 
     safeRender();
 }
 
-// ================= CSV READER =================
+function getDimensionsMM() {
 
-function parseCSVLine(line) {
-    const result = [];
-    let value = "";
-    let quoted = false;
+    const width = Math.max(
+        20,
+        Math.min(58, num("paperWidth", 48))
+    );
 
-    for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
+    const preset = val("heightPreset", "11");
 
-        if (ch === '"') {
-            if (quoted && line[i + 1] === '"') {
-                value += '"';
-                i++;
-            } else {
-                quoted = !quoted;
-            }
-        } else if ((ch === "," || ch === ";" || ch === "\t") && !quoted) {
-            result.push(value.trim());
-            value = "";
-        } else {
-            value += ch;
-        }
-    }
+    let height = preset === "custom"
+        ? num("customHeight", 15)
+        : parseFloat(preset);
 
-    result.push(value.trim());
-    return result;
+    height = Math.max(8, Math.min(100, height || 11));
+
+    return {
+        widthMM: width,
+        heightMM: height
+    };
 }
 
+// ======================================
+// QR CODE
+// ======================================
+
+function drawQR(ctx, code, x, y, size) {
+
+    if (typeof QRious === "undefined") {
+
+        ctx.fillStyle = "#000000";
+        ctx.font = "12px sans-serif";
+        ctx.fillText("QR Error", x, y + 20);
+
+        return;
+    }
+
+    try {
+
+        const qr = new QRious({
+            value: String(code || "123456"),
+            size: Math.max(50, Math.ceil(size * 2)),
+            level: "M",
+            background: "#ffffff",
+            foreground: "#000000"
+        });
+
+        const img = qr.image;
+
+        ctx.drawImage(img, x, y, size, size);
+
+    } catch (error) {
+
+        console.error("QR Error:", error);
+
+    }
+}
+
+// ======================================
+// DRAW VOUCHER
+// ======================================
+
+function drawTicketToCanvas(canvas, wifi, pkg, code, time) {
+
+    const dim = getDimensionsMM();
+
+    const width = Math.round(
+        dim.widthMM * DOTS_PER_MM
+    );
+
+    const height = Math.round(
+        dim.heightMM * DOTS_PER_MM
+    );
+
+    canvas.width = width;
+    canvas.height = height;
+
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, width, height);
+
+    const showHeader = val("showHeader", "1") === "1";
+    const header = val("headerText", "WiFi Voucher");
+
+    const fontMode = val("fontSize", "medium");
+    const fontStyle = val("fontStyle", "bold");
+
+    const bold = fontStyle === "bold" ? "bold " : "";
+
+    const qrGap = Math.max(2, num("qrGap", 6));
+
+    let smallBase = 0.22;
+    let bigBase = 0.32;
+
+    if (fontMode === "small") {
+        smallBase = 0.18;
+        bigBase = 0.26;
+    }
+
+    if (fontMode === "large") {
+        smallBase = 0.26;
+        bigBase = 0.38;
+    }
+
+    const qrSize = Math.min(
+        height - 6,
+        Math.max(36, height - 8)
+    );
+
+    const qrX = 3;
+    const qrY = Math.max(2, (height - qrSize) / 2);
+
+    drawQR(ctx, code, qrX, qrY, qrSize);
+
+    const textX = qrX + qrSize + qrGap;
+    const textWidth = width - textX - 3;
+
+    ctx.fillStyle = "#000000";
+    ctx.textBaseline = "middle";
+
+    function fitText(text, fontSize, maxWidth) {
+
+        let size = fontSize;
+
+        ctx.font = bold + size + "px sans-serif";
+
+        while (
+            ctx.measureText(text).width > maxWidth &&
+            size > 7
+        ) {
+            size--;
+            ctx.font = bold + size + "px sans-serif";
+        }
+
+        return size;
+    }
+
+    let y = height * 0.20;
+
+    if (showHeader && header) {
+
+        const headerSize = fitText(
+            header,
+            Math.max(8, height * 0.16),
+            textWidth
+        );
+
+        ctx.font = bold + headerSize + "px sans-serif";
+        ctx.fillText(header, textX, y);
+
+        y = height * 0.38;
+    }
+
+    const wifiText = wifi + " (" + pkg + ")";
+
+    const smallFont = fitText(
+        wifiText,
+        Math.max(9, Math.floor(height * smallBase)),
+        textWidth
+    );
+
+    ctx.font = bold + smallFont + "px sans-serif";
+    ctx.fillText(wifiText, textX, y);
+
+    const codeFont = fitText(
+        String(code),
+        Math.max(12, Math.floor(height * bigBase)),
+        textWidth
+    );
+
+    const yPosition = Math.max(
+        0.20,
+        Math.min(0.80, num("textYPos", 50) / 100)
+    );
+
+    ctx.font = bold + codeFont + "px monospace";
+
+    ctx.fillText(
+        String(code),
+        textX,
+        height * yPosition
+    );
+
+    ctx.font = bold + smallFont + "px sans-serif";
+
+    ctx.fillText(
+        String(time),
+        textX,
+        height * 0.83
+    );
+
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, height - 2, width, 2);
+}
+
+// ======================================
+// LIVE PREVIEW
+// ======================================
+
+function safeRender() {
+
+    try {
+        renderTicketCanvas();
+    } catch (error) {
+        status("Preview Error: " + error.message);
+        console.error(error);
+    }
+}
+
+function renderTicketCanvas() {
+
+    const canvas = document.getElementById("ticketCanvas");
+
+    if (!canvas) return;
+
+    drawTicketToCanvas(
+        canvas,
+        val("wifiName", "SAN"),
+        val("package", "1GB"),
+        val("voucherCode", "256425"),
+        val("validTime", "30mins")
+    );
+
+    updateVoucherInfo();
+}
+
+// ======================================
+// CSV / EXCEL FILE
+// ======================================
+
 function handleFileUpload(event) {
+
     const file = event.target.files[0];
+
     if (!file) return;
 
     const reader = new FileReader();
 
     reader.onload = function (e) {
-        try {
-            const lines = String(e.target.result)
-                .replace(/^\uFEFF/, "")
-                .split(/\r?\n/)
-                .filter(line => line.trim());
 
-            const imported = [];
+        const lines = e.target.result
+            .split(/\r?\n/)
+            .filter(line => line.trim());
 
-            lines.forEach((line, index) => {
-                const parts = parseCSVLine(line);
+        csvVouchers = [];
 
-                if (!parts[0]) return;
+        lines.forEach(function (line, index) {
 
-                // Header row ကို ကျော်မည်
-                if (index === 0 &&
-                    /^(code|voucher|username|voucher code)$/i.test(parts[0])) {
-                    return;
-                }
+            const parts = line.split(/[,;\t]/)
+                .map(p => p.trim().replace(/^"|"$/g, ""));
 
-                imported.push({
-                    code: parts[0],
-                    wifi: parts[1] || getVal("wifiName", "SAN"),
-                    pkg: parts[2] || getVal("package", "1GB"),
-                    time: parts[3] || getVal("validTime", "30mins")
-                });
-            });
+            if (!parts[0]) return;
 
-            if (!imported.length) {
-                alert("Voucher Code မတွေ့ပါ။ CSV ဖိုင်ကို စစ်ဆေးပါ။");
+            // Skip common CSV header
+            if (
+                index === 0 &&
+                /^(code|voucher|voucher code)$/i.test(parts[0])
+            ) {
                 return;
             }
 
-            csvVouchers = imported;
-            currentVoucherIndex = 0;
+            csvVouchers.push({
+                code: parts[0],
+                wifi: parts[1] || val("wifiName", "SAN"),
+                pkg: parts[2] || val("package", "1GB"),
+                time: parts[3] || val("validTime", "30mins")
+            });
+        });
 
-            updateInputs();
-            safeRender();
-
-            alert(imported.length + " ခု Voucher တင်ပြီးပါပြီ။");
-
-        } catch (error) {
-            alert("CSV ဖတ်မရပါ: " + error.message);
+        if (csvVouchers.length === 0) {
+            alert("Voucher မတွေ့ပါ။ CSV ဖိုင်ကို စစ်ဆေးပါ။");
+            return;
         }
+
+        currentVoucherIndex = 0;
+
+        showVoucher(currentVoucherIndex);
+
+        alert(csvVouchers.length + " ခု Voucher တွေ့ရှိပါပြီ။");
     };
 
     reader.onerror = function () {
@@ -275,107 +372,268 @@ function handleFileUpload(event) {
     reader.readAsText(file);
 }
 
-function updateInputs() {
-    const v = getCurrentVoucher();
+// ======================================
+// VOUCHER NAVIGATION
+// ======================================
 
-    if ($("voucherCode")) $("voucherCode").value = v.code;
-    if ($("wifiName")) $("wifiName").value = v.wifi;
-    if ($("package")) $("package").value = v.pkg;
-    if ($("validTime")) $("validTime").value = v.time;
+function showVoucher(index) {
+
+    if (!csvVouchers.length) return;
+
+    currentVoucherIndex = Math.max(
+        0,
+        Math.min(csvVouchers.length - 1, index)
+    );
+
+    const v = csvVouchers[currentVoucherIndex];
+
+    document.getElementById("voucherCode").value = v.code;
+    document.getElementById("wifiName").value = v.wifi;
+    document.getElementById("package").value = v.pkg;
+    document.getElementById("validTime").value = v.time;
+
+    safeRender();
 }
 
 function nextVoucher() {
-    if (!csvVouchers.length) return;
 
-    currentVoucherIndex =
-        (currentVoucherIndex + 1) % csvVouchers.length;
-
-    updateInputs();
-    safeRender();
+    if (currentVoucherIndex < csvVouchers.length - 1) {
+        showVoucher(currentVoucherIndex + 1);
+    }
 }
 
 function previousVoucher() {
-    if (!csvVouchers.length) return;
 
-    currentVoucherIndex =
-        (currentVoucherIndex - 1 + csvVouchers.length) % csvVouchers.length;
-
-    updateInputs();
-    safeRender();
-}
-
-// ================= BLUETOOTH =================
-
-function connectPrinter() {
-    const list = $("deviceList");
-
-    if (!window.bluetoothSerial) {
-        setStatus("Bluetooth Plugin မရှိပါ။ Cordova APK ဖြင့်ဖွင့်ပါ။");
-        return;
+    if (currentVoucherIndex > 0) {
+        showVoucher(currentVoucherIndex - 1);
     }
-
-    if (list) list.innerHTML = "";
-    setStatus("Bluetooth စက်များ ရှာဖွေနေသည်...");
-
-    bluetoothSerial.list(function (devices) {
-        if (!devices || !devices.length) {
-            setStatus("Printer မတွေ့ပါ။ Printer ကိုဖွင့်ပြီး Pair လုပ်ပါ။");
-            return;
-        }
-
-        setStatus("Printer ရွေးချယ်ပါ။");
-
-        devices.forEach(function (device) {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "device-button";
-
-            btn.textContent =
-                (device.name || "Unknown") + " - " +
-                (device.id || device.address || "");
-
-            btn.onclick = function () {
-                const address = device.id || device.address;
-
-                if (!address) {
-                    setStatus("Printer Address မရှိပါ။");
-                    return;
-                }
-
-                setStatus("Printer ချိတ်ဆက်နေသည်...");
-
-                bluetoothSerial.connect(address, function () {
-                    connectedDevice = device;
-                    setStatus("Printer ချိတ်ဆက်ပြီးပါပြီ: " +
-                        (device.name || address));
-
-                    if (list) list.innerHTML = "";
-
-                }, function (error) {
-                    connectedDevice = null;
-                    setStatus("ချိတ်ဆက်မရပါ: " + error);
-                });
-            };
-
-            if (list) list.appendChild(btn);
-        });
-
-    }, function (error) {
-        setStatus("Bluetooth Error: " + error);
-    });
 }
 
-// ================= IMAGE TO ESC/POS =================
+function updateVoucherInfo() {
+
+    const el = document.getElementById("previewInfo");
+
+    if (!el) return;
+
+    if (csvVouchers.length) {
+        el.textContent =
+            "Voucher " +
+            (currentVoucherIndex + 1) +
+            " / " +
+            csvVouchers.length;
+    } else {
+        el.textContent = "";
+    }
+}
+
+// ======================================
+// CANVAS TO ESC/POS
+// ======================================
 
 function canvasToEscPosBytes(canvas) {
+
     const ctx = canvas.getContext("2d");
+
     const width = canvas.width;
     const height = canvas.height;
 
-    const image = ctx.getImageData(0, 0, width, height).data;
+    const image = ctx.getImageData(
+        0, 0, width, height
+    ).data;
+
     const bytesPerRow = Math.ceil(width / 8);
 
-    const bitmap = new Uint8Array(bytesPerRow * height);
+    const xL = bytesPerRow & 0xff;
+    const xH = (bytesPerRow >> 8) & 0xff;
+
+    const yL = height & 0xff;
+    const yH = (height >> 8) & 0xff;
+
+    const bitmap = [];
+
+    for (let y = 0; y < height; y++) {
+
+        for (let bx = 0; bx < bytesPerRow; bx++) {
+
+            let byte = 0;
+
+            for (let bit = 0; bit < 8; bit++) {
+
+                const x = bx * 8 + bit;
+
+                if (x >= width) continue;
+
+                const i = (y * width + x) * 4;
+
+                const r = image[i];
+                const g = image[i + 1];
+                const b = image[i + 2];
+
+                const gray = (
+                    0.299 * r +
+                    0.587 * g +
+                    0.114 * b
+                );
+
+                if (gray < 160) {
+                    byte |= (0x80 >> bit);
+                }
+            }
+
+            bitmap.push(byte);
+        }
+    }
+
+    const header = [
+        0x1d, 0x76, 0x30, 0x00,
+        xL, xH, yL, yH
+    ];
+
+    return new Uint8Array(
+        header.concat(bitmap)
+    );
+}
+
+// ======================================
+// BLUETOOTH PRINTER
+// ======================================
+
+function connectPrinter() {
+
+    const listEl = document.getElementById("deviceList");
+
+    if (typeof bluetoothSerial === "undefined") {
+
+        status("❌ Bluetooth Plugin မရှိပါ။ Cordova APK လိုအပ်ပါသည်။");
+        return;
+    }
+
+    status("🔍 Bluetooth Printer ရှာနေပါသည်...");
+
+    if (listEl) listEl.innerHTML = "";
+
+    bluetoothSerial.list(
+
+        function (devices) {
+
+            if (!devices || devices.length === 0) {
+                status("❌ Printer မတွေ့ပါ။ Bluetooth ဖွင့်ပါ။");
+                return;
+            }
+
+            status("စက်တွေ့ရှိပါပြီ။ Printer ကိုရွေးပါ။");
+
+            devices.forEach(function (device) {
+
+                const btn = document.createElement("button");
+
+                btn.className = "btn-blue";
+
+                btn.textContent =
+                    (device.name || "Unknown") +
+                    " • " +
+                    (device.id || device.address || "");
+
+                btn.onclick = function () {
+
+                    status("🔄 Printer ချိတ်ဆက်နေပါသည်...");
+
+                    bluetoothSerial.connect(
+                        device.id || device.address,
+
+                        function () {
+
+                            connectedDevice = device;
+
+                            status(
+                                "✅ ချိတ်ဆက်ပြီး: " +
+                                (device.name || "Printer")
+                            );
+
+                            if (listEl) listEl.innerHTML = "";
+                        },
+
+                        function (error) {
+
+                            connectedDevice = null;
+
+                            status("❌ ချိတ်ဆက်မရပါ: " + error);
+                        }
+                    );
+                };
+
+                if (listEl) listEl.appendChild(btn);
+            });
+        },
+
+        function (error) {
+            status("❌ Bluetooth Error: " + error);
+        }
+    );
+}
+
+// ======================================
+// PRINT VOUCHER
+// ======================================
+
+function printVoucher() {
+
+    if (typeof bluetoothSerial === "undefined") {
+        alert("Bluetooth Plugin မရှိပါ။ APK ဖြင့်ဖွင့်ပါ။");
+        return;
+    }
+
+    if (!connectedDevice) {
+        alert("အရင်ဆုံး Bluetooth Printer ချိတ်ဆက်ပါ။");
+        return;
+    }
+
+    const canvas = document.getElementById("ticketCanvas");
+
+    if (!canvas) {
+        alert("Ticket Canvas မတွေ့ပါ။");
+        return;
+    }
+
+    try {
+
+        safeRender();
+
+        const imageBytes = canvasToEscPosBytes(canvas);
+
+        // Paper feed
+        const feed = new Uint8Array([
+            0x1b, 0x64, 0x03
+        ]);
+
+        const output = new Uint8Array(
+            imageBytes.length + feed.length
+        );
+
+        output.set(imageBytes, 0);
+        output.set(feed, imageBytes.length);
+
+        status("🖨️ Printer သို့ ပို့နေပါသည်...");
+
+        bluetoothSerial.write(
+            output.buffer,
+
+            function () {
+                status("✅ Voucher Print ပြီးပါပြီ။");
+            },
+
+            function (error) {
+                status("❌ Print Error: " + error);
+            }
+        );
+
+    } catch (error) {
+
+        status("❌ Error: " + error.message);
+
+    }
+}
+ap = new Uint8Array(bytesPerRow * height);
 
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
