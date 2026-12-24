@@ -1,7 +1,6 @@
 let connectedDevice = null;
 let csvVouchers = [];
 
-// စာမျက်နှာ စဖွင့်ချိန် Live Preview ချိတ်ဆက်ခြင်း
 document.addEventListener("DOMContentLoaded", function () {
     const inputs = [
         { id: "wifiName", target: "previewWifi" },
@@ -24,12 +23,12 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 });
 
-// ၁။ Bluetooth Printer ရှာဖွေခြင်း (Permission အရင်တောင်းခြင်း)
+// ၁။ Bluetooth Printer ရှာဖွေခြင်း
 function connectPrinter() {
     const statusEl = document.getElementById("printerStatus");
 
     if (typeof bluetoothSerial === "undefined") {
-        statusEl.innerHTML = "<span style='color:red;'>❌ APK အတွင်း၌သာ Bluetooth အလုပ်လုပ်ပါသည်။</span>";
+        statusEl.innerHTML = "<span style='color:red;'>❌ Cordova Bluetooth Plugin မပါဝင်ပါ (RawBT ဖြင့်သာ Print ထုတ်ပါ)။</span>";
         return;
     }
 
@@ -40,11 +39,7 @@ function connectPrinter() {
             permissions.BLUETOOTH_SCAN,
             permissions.ACCESS_FINE_LOCATION
         ];
-        permissions.requestPermissions(list, function () {
-            scanBluetoothDevices();
-        }, function () {
-            scanBluetoothDevices();
-        });
+        permissions.requestPermissions(list, scanBluetoothDevices, scanBluetoothDevices);
     } else {
         scanBluetoothDevices();
     }
@@ -85,7 +80,7 @@ function scanBluetoothDevices() {
     );
 }
 
-// ၂။ ရွေးချယ်ထားသော Printer နှင့် ချိတ်ဆက်ခြင်း
+// ၂။ Printer နှင့် ချိတ်ဆက်ခြင်း
 function selectAndConnect(device) {
     const statusEl = document.getElementById("printerStatus");
     statusEl.innerHTML = "⏳ " + device.name + " နှင့် ချိတ်ဆက်နေပါသည်...";
@@ -103,7 +98,7 @@ function selectAndConnect(device) {
     );
 }
 
-// ၃။ CSV ဖိုင်ထည့်သွင်းခြင်း (Column A = Code, Column B = Time)
+// ၃။ CSV ဖိုင်ထည့်သွင်းခြင်း
 function handleFileUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -145,24 +140,21 @@ function printFromText() {
     alert("ကိုယ်တိုင်ရိုက်ထည့်ထားသော Voucher Code တစ်ခုတည်းကို Print ထုတ်ပါမည်။");
 }
 
-// ၄။ ကျစ်ကျစ်လျစ်လျစ် ဖြတ်မျဉ်းပါသော ESC/POS Command
+// ၄။ ESC/POS Command တည်ဆောက်ခြင်း
 function buildEscPosCommands(pkg, code) {
     const ESC = "\x1B";
     let cmd = "";
 
-    cmd += ESC + "@";               // Printer reset
-    cmd += ESC + "3" + "\x14";      // စာကြောင်းအကွာအဝေး ကျဉ်းခြင်း
-    cmd += ESC + "a" + "\x01";      // စာသား အလယ်ပို့ခြင်း
+    cmd += ESC + "@";
+    cmd += ESC + "3" + "\x14";
+    cmd += ESC + "a" + "\x01";
 
-    // Package စာသား (ဥပမာ- 1GB: )
     cmd += ESC + "!" + "\x00";
     cmd += pkg + ": ";
 
-    // Voucher Code စာလုံးအကြီး ရှည်ရှည်
     cmd += ESC + "!" + "\x10";
     cmd += code + "\n";
 
-    // ဖြတ်စက်ရာ မျဉ်းဆက်
     cmd += ESC + "!" + "\x00";
     cmd += "- - - - - - - - - - - - - - - -\n";
 
@@ -199,44 +191,3 @@ function printVoucher() {
         }
     );
 }
-
-    bluetoothSerial.write(
-        fullData,
-        function () {
-            alert("✅ Voucher (" + itemsToPrint.length + ") စောင် Print ထုတ်ပြီးပါပြီ!");
-        },
-        function (err) {
-            alert("❌ Print ထုတ်ရာတွင် Error တက်နေပါသည်: " + err);
-        }
-    );
-}
-() {
-    if (!connectedDevice) {
-        alert("⚠️ Bluetooth Printer ကို အရင်ချိတ်ဆက်ပေးပါ။");
-        return;
-    }
-
-    const wifiName = document.getElementById("wifiName").value || "Wi-Fi";
-    const pkg = document.getElementById("package").value || "";
-    const dev = document.getElementById("device").value || "";
-    const singleCode = document.getElementById("voucherCode").value || "123456";
-    const singleTime = document.getElementById("validTime").value || "30mins";
-
-    const itemsToPrint = csvVouchers.length > 0 ? csvVouchers : [{ code: singleCode, time: singleTime }];
-
-    let fullData = "";
-    itemsToPrint.forEach(item => {
-        fullData += buildEscPosCommands(wifiName, item.code, pkg, dev, item.time);
-    });
-
-    bluetoothSerial.write(
-        fullData,
-        function () {
-            alert("✅ Voucher (" + itemsToPrint.length + ") စောင် Print ထုတ်ပြီးပါပြီ!");
-        },
-        function (err) {
-            alert("❌ Print ထုတ်ရာတွင် Error တက်နေပါသည်: " + err);
-        }
-    );
-}
-
