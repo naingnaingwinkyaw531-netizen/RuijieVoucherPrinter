@@ -4,39 +4,63 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Ruijie Voucher Printer</title>
-    <link rel="stylesheet" href="style.css">
     <script src="https://cloudflare.com"></script>
     <style>
-        body { background-color: #0b132b; color: #ffffff; font-family: sans-serif; padding: 15px; margin: 0; }
-        h2 { color: #00e5ff; font-size: 18px; margin-top: 20px; }
-        .btn-blue { background: #1e88e5; color: white; border: none; padding: 12px 18px; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 8px; }
-        .btn-green { background: #2e7d32; color: white; border: none; padding: 15px; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 15px; }
+        body { background-color: #0b132b; color: #ffffff; font-family: sans-serif; padding: 14px; margin: 0; }
+        h2 { color: #00e5ff; font-size: 17px; margin: 16px 0 8px 0; }
+        .btn-blue { background: #1e88e5; color: white; border: none; padding: 12px; border-radius: 6px; font-size: 16px; font-weight: bold; width: 100%; margin-top: 6px; }
+        .btn-green { background: #2e7d32; color: white; border: none; padding: 15px; border-radius: 8px; font-size: 18px; font-weight: bold; width: 100%; margin-top: 14px; }
         .row { display: flex; gap: 10px; margin-top: 10px; }
         .col { flex: 1; }
-        input[type="text"] { width: 100%; padding: 8px; box-sizing: border-box; border-radius: 4px; border: none; font-size: 15px; margin-top: 4px; }
-        .mode-box { flex: 1; padding: 15px 10px; border-radius: 8px; text-align: center; font-weight: bold; cursor: pointer; border: 2px solid #fff; }
+        label { font-size: 13px; color: #cfd8dc; }
+        input[type="text"], input[type="number"], select {
+            width: 100%; padding: 8px; box-sizing: border-box; border-radius: 5px;
+            border: none; font-size: 15px; margin-top: 4px; background: #fff; color: #000;
+        }
+        .mode-box { flex: 1; padding: 12px 8px; border-radius: 8px; text-align: center; font-weight: bold; border: 2px solid #fff; font-size: 14px; }
         .mode-text { background: #1976d2; }
         .mode-csv { background: #546e7a; }
-        .preview-card { background: #ffffff; color: #000000; padding: 20px; border-radius: 8px; text-align: center; margin-top: 12px; }
-        #previewQr { width: 120px; height: 120px; margin: 12px auto; display: flex; align-items: center; justify-content: center; }
+        .preview-wrapper { background: #1c2541; padding: 12px; border-radius: 8px; text-align: center; margin-top: 10px; overflow-x: auto; }
+        canvas { background: #ffffff; border: 1px dashed #00e5ff; max-width: 100%; height: auto; }
     </style>
 </head>
 <body>
 
     <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
-    <p id="printerStatus">အဆင်သင့်ဖြစ်ပါပြီ - ခလုတ်ကို နှိပ်ပါ</p>
+    <p id="printerStatus" style="margin:4px 0; font-size:14px;">အဆင်သင့်ဖြစ်ပါပြီ - ခလုတ်ကို နှိပ်ပါ</p>
     <button type="button" class="btn-blue" onclick="connectPrinter()">🔵 Bluetooth Printer ရှာဖွေ</button>
-    <div id="deviceList" style="margin-top: 10px;"></div>
+    <div id="deviceList" style="margin-top: 8px;"></div>
 
-    <h2>2. Wi-Fi Voucher ဒီဇိုင်း နှင့် Print ထုတ်ရန်</h2>
+    <h2>2. စက္ကူအရွယ်အစား (48mm × အနံ)</h2>
+    <div class="row">
+        <div class="col">
+            <label>အလျား (Width):</label>
+            <input type="number" id="paperWidth" value="48" oninput="renderTicketCanvas()">
+        </div>
+        <div class="col">
+            <label>အနံ (Height):</label>
+            <select id="heightPreset" onchange="onHeightPresetChange()">
+                <option value="10">10 mm</option>
+                <option value="11">11 mm</option>
+                <option value="12" selected>12 mm</option>
+                <option value="custom">Custom (စိတ်ကြိုက်)</option>
+            </select>
+        </div>
+        <div class="col" id="customHeightBox" style="display:none;">
+            <label>Custom (mm):</label>
+            <input type="number" id="customHeight" value="15" oninput="renderTicketCanvas()">
+        </div>
+    </div>
+
+    <h2>3. Wi-Fi Voucher အချက်အလက်</h2>
     <div class="row">
         <div class="col">
             <label>Wi-Fi နာမည်:</label>
-            <input type="text" id="wifiName" value="SAN">
+            <input type="text" id="wifiName" value="SAN" oninput="renderTicketCanvas()">
         </div>
         <div class="col">
             <label>Package:</label>
-            <input type="text" id="package" value="1GB">
+            <input type="text" id="package" value="1GB" oninput="renderTicketCanvas()">
         </div>
     </div>
 
@@ -45,31 +69,29 @@
             📝 Text<br>ကိုယ်တိုင်ရိုက်မည်
         </div>
         <label class="mode-box mode-csv">
-            📊 Excel / CSV ဖိုင်ထည့်မည်
+            📊 Excel / CSV ဖိုင်<br>ထည့်မည်
             <input type="file" id="csvFile" accept=".csv,.txt" style="display:none;" onchange="handleFileUpload(event)">
         </label>
     </div>
 
     <div class="row">
         <div class="col">
-            <label>Voucher Code / QR စာသား:</label>
-            <input type="text" id="voucherCode" value="533000">
+            <label>Voucher Code (QR ဖြစ်မည်):</label>
+            <input type="text" id="voucherCode" value="256425" oninput="renderTicketCanvas()">
         </div>
         <div class="col">
             <label>Time / သက်တမ်း:</label>
-            <input type="text" id="validTime" value="30mins">
+            <input type="text" id="validTime" value="30mins" oninput="renderTicketCanvas()">
         </div>
     </div>
 
-    <p style="font-weight:bold; margin-top:15px;">Print ထွက်မည့် ပုံစံနမူနာ (Live Preview):</p>
-    <div class="preview-card">
-        <div style="font-weight:bold;">📶 <span id="previewWifi">SAN</span></div>
-        <div id="previewQr"></div>
-        <div style="font-size:18px;">
-            <span id="previewPkg">1GB</span>: <strong id="previewCode" style="font-size:22px;">533000</strong>
-        </div>
-        <div style="font-size:12px; color:#555; margin-top:4px;">သက်တမ်း: <span id="previewTime">30mins</span></div>
+    <p style="font-weight:bold; margin:12px 0 4px 0; font-size:14px;">Print ထွက်မည့် Ticket ပုံစံ (Live Preview):</p>
+    <div class="preview-wrapper">
+        <canvas id="ticketCanvas"></canvas>
     </div>
+
+    <!-- QR Code ထုတ်ရန် ခေတ္တသုံးမည့် နေရာ -->
+    <div id="hiddenQr" style="display:none;"></div>
 
     <button type="button" class="btn-green" onclick="printVoucher()">🖨️ PRINT ထုတ်မည်</button>
 
