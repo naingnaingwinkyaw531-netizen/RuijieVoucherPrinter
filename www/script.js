@@ -2,11 +2,11 @@ let connectedDevice = null;
 let csvVouchers = [];
 const DOTS_PER_MM = 8;
 
-// ========== Simple QR Generator ==========
+// ==================== QR Generator ====================
 const SimpleQR = (function () {
     const EXP = new Array(256), LOG = new Array(256);
     for (let i = 0; i < 8; i++) EXP[i] = 1 << i;
-    for (let i = 8; i < 256; i++) EXP[i] = EXP[i - 4] ^ EXP[i - 5] ^ EXP[i - 6] ^ EXP[i - 8];
+    for (let i = 8; i < 256; i++) EXP[i] = EXP[i-4] ^ EXP[i-5] ^ EXP[i-6] ^ EXP[i-8];
     for (let i = 0; i < 255; i++) LOG[EXP[i]] = i;
 
     function gmul(a, b) {
@@ -58,13 +58,23 @@ const SimpleQR = (function () {
                 for (let j = 0; j < gp.length; j++) msg[i + j] ^= gmul(gp[j], coef);
             }
         }
-        return { ver, codewords: data.concat(msg.slice(data.length)) };
+        return { ver: ver, codewords: data.concat(msg.slice(data.length)) };
     }
     function createMatrix(text) {
-        const { ver, codewords } = encodeData(text);
+        const info = encodeData(text);
+        const ver = info.ver;
+        const codewords = info.codewords;
         const size = ver === 2 ? 25 : 29;
-        const mat = Array.from({ length: size }, () => new Array(size).fill(null));
-        const isFunc = Array.from({ length: size }, () => new Array(size).fill(false));
+        const mat = [];
+        const isFunc = [];
+        for (let i = 0; i < size; i++) {
+            mat[i] = [];
+            isFunc[i] = [];
+            for (let j = 0; j < size; j++) {
+                mat[i][j] = null;
+                isFunc[i][j] = false;
+            }
+        }
         function setFunc(r, c, v) {
             if (r >= 0 && r < size && c >= 0 && c < size) {
                 mat[r][c] = v ? 1 : 0;
@@ -104,8 +114,8 @@ const SimpleQR = (function () {
         }
         setFunc(size - 8, 8, 1);
         const allBits = [];
-        for (let cw of codewords) {
-            for (let b = 7; b >= 0; b--) allBits.push((cw >> b) & 1);
+        for (let i = 0; i < codewords.length; i++) {
+            for (let b = 7; b >= 0; b--) allBits.push((codewords[i] >> b) & 1);
         }
         let bitIdx = 0, up = true;
         for (let col = size - 1; col > 0; col -= 2) {
@@ -124,12 +134,12 @@ const SimpleQR = (function () {
             up = !up;
         }
         const fmt = 0x77C4;
-        const fmtCoords1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
-        const fmtCoords2 = [[size-1,8],[size-2,8],[size-3,8],[size-4,8],[size-5,8],[size-6,8],[size-7,8],[8,size-8],[8,size-7],[8,size-6],[8,size-5],[8,size-4],[8,size-3],[8,size-2],[8,size-1]];
+        const fmt1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+        const fmt2 = [[size-1,8],[size-2,8],[size-3,8],[size-4,8],[size-5,8],[size-6,8],[size-7,8],[8,size-8],[8,size-7],[8,size-6],[8,size-5],[8,size-4],[8,size-3],[8,size-2],[8,size-1]];
         for (let i = 0; i < 15; i++) {
             const bit = (fmt >> i) & 1;
-            mat[fmtCoords1[i][0]][fmtCoords1[i][1]] = bit;
-            mat[fmtCoords2[i][0]][fmtCoords2[i][1]] = bit;
+            mat[fmt1[i][0]][fmt1[i][1]] = bit;
+            mat[fmt2[i][0]][fmt2[i][1]] = bit;
         }
         return mat;
     }
@@ -149,37 +159,31 @@ const SimpleQR = (function () {
                         }
                     }
                 }
-            } catch (e) {
-                console.log("QR error", e);
-            }
+            } catch (e) {}
         }
     };
 })();
 
-// ========== Safe helpers ==========
+// ==================== Helpers ====================
 function val(id, def) {
     const el = document.getElementById(id);
-    return el ? (el.value || def) : def;
+    return (el && el.value) ? el.value : def;
 }
 function num(id, def) {
     const v = parseFloat(val(id, def));
     return isNaN(v) ? def : v;
 }
-
 function safeRender() {
-    try {
-        renderTicketCanvas();
-    } catch (e) {
-        console.log("Render error:", e);
-        const status = document.getElementById("printerStatus");
-        if (status) status.textContent = "⚠️ Preview error: " + e.message;
+    try { renderTicketCanvas(); } catch (e) {
+        const s = document.getElementById("printerStatus");
+        if (s) s.textContent = "Preview error: " + e.message;
     }
 }
 
-// ========== Init ==========
+// ==================== Init ====================
 document.addEventListener("deviceready", function () {
-    const statusEl = document.getElementById("printerStatus");
-    if (statusEl) statusEl.textContent = "✅ စနစ်အဆင်သင့်ဖြစ်ပါပြီ";
+    const s = document.getElementById("printerStatus");
+    if (s) s.textContent = "အဆင်သင့်ဖြစ်ပါပြီ - ခလုတ်ကို နှိပ်ပါ";
     safeRender();
 }, false);
 
@@ -197,15 +201,15 @@ function onHeightPresetChange() {
 function getDimensionsMM() {
     const w = num("paperWidth", 48);
     const preset = val("heightPreset", "11");
-    const h = (preset === "custom") ? num("customHeight", 15) : parseFloat(preset) || 11;
+    const h = (preset === "custom") ? num("customHeight", 15) : (parseFloat(preset) || 11);
     return { widthMM: w, heightMM: h };
 }
 
-// ========== Drawing ==========
+// ==================== Draw Ticket ====================
 function drawTicketToCanvas(canvas, wifi, pkg, code, time) {
-    const { widthMM, heightMM } = getDimensionsMM();
-    const widthPx = Math.round(widthMM * DOTS_PER_MM);
-    const heightPx = Math.round(heightMM * DOTS_PER_MM);
+    const dim = getDimensionsMM();
+    const widthPx = Math.round(dim.widthMM * DOTS_PER_MM);
+    const heightPx = Math.round(dim.heightMM * DOTS_PER_MM);
 
     canvas.width = widthPx;
     canvas.height = heightPx;
@@ -218,7 +222,7 @@ function drawTicketToCanvas(canvas, wifi, pkg, code, time) {
     const headerText = val("headerText", "WiFi Voucher");
     const fontSizeMode = val("fontSize", "medium");
     const fontStyle = val("fontStyle", "bold");
-    const textYPos = (num("textYPos", 50) / 100);
+    const textYPos = num("textYPos", 50) / 100;
     const qrGap = num("qrGap", 6);
 
     let smallBase = 0.22, bigBase = 0.32;
@@ -229,7 +233,6 @@ function drawTicketToCanvas(canvas, wifi, pkg, code, time) {
     const bigFont = Math.max(12, Math.floor(heightPx * bigBase));
     const headerFont = Math.max(8, Math.floor(heightPx * 0.16));
 
-    // QR
     const qrSize = Math.max(36, heightPx - 8);
     const qrX = 2;
     const qrY = Math.floor((heightPx - qrSize - 3) / 2);
@@ -255,7 +258,7 @@ function drawTicketToCanvas(canvas, wifi, pkg, code, time) {
     ctx.font = (fontStyle === "bold" ? "bold " : "") + smallFont + "px sans-serif";
     ctx.fillText(time, textX, heightPx * 0.82);
 
-    // Cut line
+    // ဖြတ်မျဉ်း
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, heightPx - 2, widthPx, 2);
 }
@@ -263,8 +266,157 @@ function drawTicketToCanvas(canvas, wifi, pkg, code, time) {
 function renderTicketCanvas() {
     const canvas = document.getElementById("ticketCanvas");
     if (!canvas) return;
-    const wifi = val("wifiName", "SAN");
-    const pkg = val("package", "1GB");
+    drawTicketToCanvas(canvas,
+        val("wifiName", "SAN"),
+        val("package", "1GB"),
+        val("voucherCode", "256425"),
+        val("validTime", "30mins")
+    );
+}
+
+// ==================== ESC/POS ====================
+function canvasToEscPosBytes(canvas) {
+    const ctx = canvas.getContext("2d");
+    const width = canvas.width;
+    const height = canvas.height;
+    const imgData = ctx.getImageData(0, 0, width, height).data;
+    const bytesPerRow = Math.ceil(width / 8);
+    const xL = bytesPerRow & 0xFF;
+    const xH = (bytesPerRow >> 8) & 0xFF;
+    const yL = height & 0xFF;
+    const yH = (height >> 8) & 0xFF;
+    const bitmap = [];
+    for (let y = 0; y < height; y++) {
+        for (let xByte = 0; xByte < bytesPerRow; xByte++) {
+            let byte = 0;
+            for (let bit = 0; bit < 8; bit++) {
+                const x = xByte * 8 + bit;
+                if (x < width) {
+                    const idx = (y * width + x) * 4;
+                    if (imgData[idx] < 140 || imgData[idx+1] < 140 || imgData[idx+2] < 140) {
+                        byte |= (0x80 >> bit);
+                    }
+                }
+            }
+            bitmap.push(byte);
+        }
+    }
+    const header = [0x1D, 0x76, 0x30, 0x00, xL, xH, yL, yH];
+    const result = new Uint8Array(header.length + bitmap.length);
+    result.set(header, 0);
+    result.set(bitmap, header.length);
+    return result;
+}
+
+// ==================== Bluetooth ====================
+function connectPrinter() {
+    const statusEl = document.getElementById("printerStatus");
+    const listEl = document.getElementById("deviceList");
+    if (!statusEl) return;
+
+    if (typeof bluetoothSerial === "undefined") {
+        statusEl.textContent = "❌ Bluetooth plugin မရှိပါ (APK နဲ့ စမ်းပါ)";
+        return;
+    }
+
+    statusEl.textContent = "🔍 Printer ရှာနေသည်...";
+    if (listEl) listEl.innerHTML = "";
+
+    bluetoothSerial.list(
+        function (devices) {
+            if (!devices || devices.length === 0) {
+                statusEl.textContent = "❌ Device မတွေ့ပါ (Printer ဖွင့်ပြီး Pair လုပ်ထားပါ)";
+                return;
+            }
+            statusEl.textContent = "စက်တွေ့ရှိ → ရွေးပါ";
+            for (let i = 0; i < devices.length; i++) {
+                (function (dev) {
+                    const btn = document.createElement("button");
+                    btn.className = "btn-blue";
+                    btn.style.marginTop = "5px";
+                    btn.style.fontSize = "13px";
+                    btn.textContent = (dev.name || "Unknown") + " • " + (dev.id || dev.address || "");
+                    btn.onclick = function () {
+                        statusEl.textContent = "ချိတ်ဆက်နေသည်...";
+                        bluetoothSerial.connect(
+                            dev.id || dev.address,
+                            function () {
+                                connectedDevice = dev;
+                                statusEl.textContent = "✅ ချိတ်ဆက်ပြီး: " + (dev.name || dev.id);
+                                if (listEl) listEl.innerHTML = "";
+                            },
+                            function (err) {
+                                statusEl.textContent = "❌ ချိတ်ဆက်မရ: " + (err || "error");
+                            }
+                        );
+                    };
+                    if (listEl) listEl.appendChild(btn);
+                })(devices[i]);
+            }
+        },
+        function (err) {
+            statusEl.textContent = "❌ စာရင်းမရ: " + (err || "Bluetooth ပိတ် / Permission မရှိ");
+        }
+    );
+}
+
+function printVoucher() {
+    const statusEl = document.getElementById("printerStatus");
+    if (typeof bluetoothSerial === "undefined") {
+        alert("Bluetooth plugin မရှိပါ");
+        return;
+    }
+    if (!connectedDevice) {
+        alert("အရင် Printer ချိတ်ဆက်ပါ");
+        return;
+    }
+    const canvas = document.getElementById("ticketCanvas");
+    if (!canvas) return;
+
+    safeRender();
+    const escBytes = canvasToEscPosBytes(canvas);
+    const feedAndCut = new Uint8Array([0x1B, 0x64, 0x01, 0x1D, 0x56, 0x00]);
+    const fullData = new Uint8Array(escBytes.length + feedAndCut.length);
+    fullData.set(escBytes, 0);
+    fullData.set(feedAndCut, escBytes.length);
+
+    if (statusEl) statusEl.textContent = "🖨️ ပုံနှိပ်နေသည်...";
+    bluetoothSerial.write(fullData.buffer,
+        function () { if (statusEl) statusEl.textContent = "✅ ပုံနှိပ်ပြီးပါပြီ"; },
+        function (err) { if (statusEl) statusEl.textContent = "❌ ပုံနှိပ်မရ: " + err; }
+    );
+}
+
+function handleFileUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function (e) {
+        const lines = e.target.result.split(/\r?\n/).filter(function (l) { return l.trim(); });
+        csvVouchers = [];
+        for (let i = 0; i < lines.length; i++) {
+            const parts = lines[i].split(/[,;\t]/).map(function (p) { return p.trim(); });
+            if (parts[0]) {
+                csvVouchers.push({
+                    code: parts[0],
+                    wifi: parts[1] || val("wifiName", "SAN"),
+                    pkg: parts[2] || val("package", "1GB"),
+                    time: parts[3] || val("validTime", "30mins")
+                });
+            }
+        }
+        if (csvVouchers.length > 0) {
+            const v = csvVouchers[0];
+            document.getElementById("voucherCode").value = v.code;
+            document.getElementById("wifiName").value = v.wifi;
+            document.getElementById("package").value = v.pkg;
+            document.getElementById("validTime").value = v.time;
+            safeRender();
+            alert(csvVouchers.length + " ခု voucher တွေ့ရှိ");
+        }
+    };
+    reader.readAsText(file);
+}onst pkg = val("package", "1GB");
     const code = val("voucherCode", "256425");
     const time = val("validTime", "30mins");
     drawTicketToCanvas(canvas, wifi, pkg, code, time);
