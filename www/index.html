@@ -1,146 +1,280 @@
+
 <!DOCTYPE html>
 <html lang="my">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#0b132b">
+
     <title>Ruijie Voucher Printer</title>
-    <style>
-        body { background-color: #0b132b; color: #ffffff; font-family: sans-serif; padding: 12px; margin: 0; }
-        h2 { color: #00e5ff; font-size: 16px; margin: 14px 0 6px 0; }
-        .btn-blue { background: #1e88e5; color: white; border: none; padding: 12px; border-radius: 6px; font-size: 15px; font-weight: bold; width: 100%; margin-top: 6px; }
-        .btn-green { background: #2e7d32; color: white; border: none; padding: 14px; border-radius: 8px; font-size: 17px; font-weight: bold; width: 100%; margin-top: 12px; }
-        .row { display: flex; gap: 8px; margin-top: 8px; }
-        .col { flex: 1; }
-        label { font-size: 12px; color: #cfd8dc; display: block; margin-bottom: 2px; }
-        input[type="text"], input[type="number"], select {
-            width: 100%; padding: 7px; box-sizing: border-box; border-radius: 5px;
-            border: none; font-size: 14px; background: #fff; color: #000;
-        }
-        .mode-box { flex: 1; padding: 10px 6px; border-radius: 8px; text-align: center; font-weight: bold; border: 2px solid #fff; font-size: 13px; }
-        .mode-text { background: #1976d2; }
-        .mode-csv { background: #546e7a; }
-        .preview-wrapper { background: #1c2541; padding: 10px; border-radius: 8px; text-align: center; margin-top: 8px; overflow-x: auto; }
-        canvas { background: #ffffff; border: 1px dashed #00e5ff; max-width: 100%; height: auto; }
-        .section-box { background: #1c2541; padding: 10px; border-radius: 8px; margin-top: 8px; }
-    </style>
+
+    <!-- CSS -->
+    <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
     <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
-    <p id="printerStatus" style="margin:4px 0; font-size:13px;">အဆင်သင့်ဖြစ်ပါပြီ - ခလုတ်ကို နှိပ်ပါ</p>
-    <button type="button" class="btn-blue" id="btnConnect" onclick="connectPrinter()">🔵 Bluetooth Printer ရှာဖွေ</button>
-    <div id="deviceList" style="margin-top: 6px;"></div>
 
-    <h2>2. စက္ကူအရွယ်အစား (48mm × အနံ)</h2>
+    <p id="printerStatus">
+        အဆင်သင့်ဖြစ်ပါပြီ - Printer ချိတ်ဆက်ပါ
+    </p>
+
+    <button type="button"
+            class="btn-blue"
+            id="btnConnect"
+            onclick="connectPrinter()">
+        🔵 Bluetooth Printer ရှာဖွေမည်
+    </button>
+
+    <div id="deviceList"></div>
+
+
+    <h2>2. စက္ကူအရွယ်အစား</h2>
+
     <div class="row">
+
         <div class="col">
-            <label>အလျား (Width):</label>
-            <input type="number" id="paperWidth" value="48" oninput="safeRender()">
+            <label>အကျယ် (Width):</label>
+
+            <input type="number"
+                   id="paperWidth"
+                   value="48"
+                   min="20"
+                   max="58">
         </div>
+
         <div class="col">
-            <label>အနံ (Height):</label>
-            <select id="heightPreset" onchange="onHeightPresetChange()">
+            <label>အမြင့် (Height):</label>
+
+            <select id="heightPreset">
                 <option value="10">10 mm</option>
                 <option value="11" selected>11 mm</option>
                 <option value="12">12 mm</option>
                 <option value="custom">Custom</option>
             </select>
         </div>
-        <div class="col" id="customHeightBox" style="display:none;">
-            <label>Custom (mm):</label>
-            <input type="number" id="customHeight" value="15" oninput="safeRender()">
-        </div>
+
     </div>
+
+    <div id="customHeightBox" style="display:none;">
+        <label>Custom Height (mm):</label>
+        <input type="number"
+               id="customHeight"
+               value="15">
+    </div>
+
 
     <h2>3. Wi-Fi Voucher အချက်အလက်</h2>
+
     <div class="row">
+
         <div class="col">
             <label>Wi-Fi နာမည်:</label>
-            <input type="text" id="wifiName" value="SAN" oninput="safeRender()">
+
+            <input type="text"
+                   id="wifiName"
+                   value="SAN">
         </div>
+
         <div class="col">
             <label>Package:</label>
-            <input type="text" id="package" value="1GB" oninput="safeRender()">
+
+            <input type="text"
+                   id="package"
+                   value="1GB">
         </div>
+
     </div>
 
+
+    <h2>4. Voucher ထည့်သွင်းရန်</h2>
+
     <div class="row">
-        <div class="mode-box mode-text" onclick="safeRender()">
-            📝 Text<br>ကိုယ်တိုင်ရိုက်မည်
+
+        <div class="mode-box mode-text"
+             onclick="document.getElementById('voucherCode').focus()">
+
+            📝 Text
+            <br>
+            ကိုယ်တိုင်ရိုက်မည်
+
         </div>
+
         <label class="mode-box mode-csv">
-            📊 Excel / CSV ဖိုင်<br>ထည့်မည်
-            <input type="file" id="csvFile" accept=".csv,.txt" style="display:none;" onchange="handleFileUpload(event)">
+
+            📊 Excel / CSV
+            <br>
+            ဖိုင်ထည့်မည်
+
+            <input type="file"
+                   id="csvFile"
+                   accept=".csv,.txt"
+                   style="display:none;"
+                   onchange="handleFileUpload(event)">
+
         </label>
+
     </div>
 
+
     <div class="row">
+
         <div class="col">
             <label>Voucher Code (QR):</label>
-            <input type="text" id="voucherCode" value="256425" oninput="safeRender()">
+
+            <input type="text"
+                   id="voucherCode"
+                   value="256425">
         </div>
+
         <div class="col">
             <label>Time / သက်တမ်း:</label>
-            <input type="text" id="validTime" value="30mins" oninput="safeRender()">
+
+            <input type="text"
+                   id="validTime"
+                   value="30mins">
         </div>
+
     </div>
 
+
+    <div id="previewInfo"></div>
+
+    <div class="row">
+
+        <button type="button"
+                class="btn-blue"
+                onclick="previousVoucher()">
+            ◀ နောက်ပြန်
+        </button>
+
+        <button type="button"
+                class="btn-blue"
+                onclick="nextVoucher()">
+            ရှေ့သို့ ▶
+        </button>
+
+    </div>
+
+
     <!-- Layout Settings -->
+
     <div class="section-box">
-        <div style="font-size:13px; color:#00e5ff; margin-bottom:6px;">🎨 Layout & Font ချိန်ညှိရန်</div>
-        
+
+        <h2>🎨 Layout & Font ချိန်ညှိရန်</h2>
+
         <div class="row">
+
             <div class="col">
                 <label>Header / Logo စာသား:</label>
-                <input type="text" id="headerText" value="WiFi Voucher" oninput="safeRender()">
+
+                <input type="text"
+                       id="headerText"
+                       value="WiFi Voucher">
             </div>
+
             <div class="col">
                 <label>Header ပြမလား:</label>
-                <select id="showHeader" onchange="safeRender()">
+
+                <select id="showHeader">
                     <option value="1">ပြမည်</option>
                     <option value="0">မပြပါ</option>
                 </select>
             </div>
+
         </div>
 
-        <div class="row" style="margin-top:8px;">
+
+        <div class="row">
+
             <div class="col">
                 <label>Font Size:</label>
-                <select id="fontSize" onchange="safeRender()">
+
+                <select id="fontSize">
                     <option value="small">Small</option>
                     <option value="medium" selected>Medium</option>
                     <option value="large">Large</option>
                 </select>
             </div>
+
             <div class="col">
                 <label>Font Style:</label>
-                <select id="fontStyle" onchange="safeRender()">
+
+                <select id="fontStyle">
                     <option value="bold" selected>Bold</option>
                     <option value="normal">Normal</option>
                 </select>
             </div>
+
         </div>
 
-        <div class="row" style="margin-top:8px;">
+
+        <div class="row">
+
             <div class="col">
                 <label>စာသား Y နေရာ (%):</label>
-                <input type="number" id="textYPos" value="50" min="20" max="80" oninput="safeRender()">
+
+                <input type="number"
+                       id="textYPos"
+                       value="50"
+                       min="20"
+                       max="80">
             </div>
+
             <div class="col">
-                <label>QR နှင့် စာသား ကြား (px):</label>
-                <input type="number" id="qrGap" value="6" min="2" max="20" oninput="safeRender()">
+                <label>QR နှင့် စာသားကြား (px):</label>
+
+                <input type="number"
+                       id="qrGap"
+                       value="6"
+                       min="2"
+                       max="20">
             </div>
+
         </div>
+
     </div>
 
-    <p style="font-weight:bold; margin:10px 0 4px 0; font-size:13px;">Print ထွက်မည့် Ticket ပုံစံ (Live Preview):</p>
+
+    <!-- Live Preview -->
+
+    <h2>5. Print Ticket Live Preview</h2>
+
     <div class="preview-wrapper">
-        <canvas id="ticketCanvas" width="384" height="88"></canvas>
+
+        <canvas id="ticketCanvas"
+                width="384"
+                height="88">
+        </canvas>
+
     </div>
 
-    <button type="button" class="btn-green" onclick="printVoucher()">🖨️ PRINT ထုတ်မည်</button>
+
+    <!-- Print Button -->
+
+    <button type="button"
+            class="btn-green"
+            onclick="printVoucher()">
+
+        🖨️ PRINT ထုတ်မည်
+
+    </button>
+
+
+    <!-- Cordova -->
 
     <script src="cordova.js"></script>
+
+    <!-- QR Code Library -->
+
+    <script src="https://cdn.jsdelivr.net/npm/qrious@4.0.2/dist/qrious.min.js"></script>
+
+    <!-- Main JavaScript -->
+
     <script src="script.js"></script>
+
 </body>
 </html>
