@@ -24,19 +24,14 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Backup Web Files
-        run: |
-          mkdir -p backup_web
-          cp -f www/* backup_web/ 2>/dev/null || true
-          cp -f index.html script.js style.css backup_web/ 2>/dev/null || true
-
-      - name: Create Cordova Project and Add Bluetooth
+      - name: Create Cordova Project and Copy www Files
         run: |
           npm install -g cordova
           cordova create app_build com.ruijie.voucherprinter RuijieVoucherPrinter
           cd app_build
           rm -rf www/*
-          cp -f ../backup_web/* www/
+          cp -rf ../www/* www/
+          cp -f ../style.css www/ 2>/dev/null || true
           cordova platform add android
           cordova plugin add cordova-plugin-bluetooth-serial
 
