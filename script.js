@@ -1,301 +1,61 @@
-// ============================================
-// Ruijie Voucher Bluetooth Thermal Printer
-// ESC/POS Commands for 48mm paper
-// ============================================
+// "Bluetooth Printer ရှာမည်" ခလုတ်ရဲ့ ID ကို သင့် index.html ထဲကအတိုင်း ပြင်ရေးပါ
+const scanBtn = document.getElementById('scanBtn'); 
+let connectedDeviceAddress = null;
 
-let bluetoothDevice = null;
-let bluetoothServer = null;
-let printCharacteristic = null;
-
-// ESC/POS Command Constants
-const ESC = '\x1B';
-const GS = '\x1D';
-const FS = '\x1C';
-
-const COMMANDS = {
-    // Initialize printer
-    INIT: ESC + '@',
-    
-    // Text formatting
-    SET_FONT_SIZE: (width, height) => GS + '!' + String.fromCharCode((height << 4) | width),
-    BOLD_ON: ESC + 'E' + '\x01',
-    BOLD_OFF: ESC + 'E' + '\x00',
-    UNDERLINE_ON: ESC + '-' + '\x01',
-    UNDERLINE_OFF: ESC + '-' + '\x00',
-    ALIGN_LEFT: ESC + 'a' + '\x00',
-    ALIGN_CENTER: ESC + 'a' + '\x01',
-    ALIGN_RIGHT: ESC + 'a' + '\x02',
-    
-    // Line spacing
-    SET_LINE_SPACING: (spacing) => ESC + '3' + String.fromCharCode(spacing),
-    DEFAULT_LINE_SPACING: ESC + '2',
-    
-    // Paper
-    FEED_LINES: (n) => ESC + 'd' + String.fromCharCode(n),
-    FEED_DOTS: (n) => ESC + 'J' + String.fromCharCode(n),
-    CUT_PAPER: GS + 'V' + '\x00',
-    PARTIAL_CUT: GS + 'V' + '\x01',
-    
-    // Barcode/QR
-    QR_SIZE: (size) => GS + '(k' + '\x03\x001C' + String.fromCharCode(size),
-    QR_DATA: (data) => {
-        const len = data.length + 3;
-        const pL = len % 256;
-        const pH = Math.floor(len / 256);
-        return GS + '(k' + String.fromCharCode(pL, pH, 49, 80, 48) + data;
-    },
-    QR_PRINT: GS + '(k' + '\x03\x001C0',
-    
-    // Image (Wi-Fi logo as bitmap)
-    PRINT_BITMAP: (width, height, data) => {
-        const xL = width % 256;
-        const xH = Math.floor(width / 256);
-        return GS + 'v0' + '\x00' + String.fromCharCode(xL, xH, height) + data;
-    }
-};
-
-// ============================================
-// Wi-Fi Logo (48mm = 384 dots wide, simplified)
-// ============================================
-function getWifiLogoBitmap() {
-    // Simple Wi-Fi icon bitmap (24x24 pixels, scaled)
-    // For 48mm paper (384 dots), we'll use a centered small logo
-    const logoWidth = 24;  // dots
-    const logoHeight = 24; // dots
-    
-    // Wi-Fi symbol pattern (simplified)
-    const pattern = [
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x18, 0x18, 0x00, 0x00,
-        0x00, 0x00, 0x3C, 0x3C, 0x00, 0x00,
-        0x00, 0x18, 0x7E, 0x7E, 0x18, 0x00,
-        0x00, 0x3C, 0xFF, 0xFF, 0x3C, 0x00,
-        0x00, 0x7E, 0xFF, 0xFF, 0x7E, 0x00,
-        0x00, 0xFF, 0xE7, 0xE7, 0xFF, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x18, 0x18, 0x00, 0x00,
-        0x00, 0x00, 0x3C, 0x3C, 0x00, 0x00,
-        0x00, 0x18, 0x7E, 0x7E, 0x18, 0x00,
-        0x00, 0x3C, 0xFF, 0xFF, 0x3C, 0x00,
-        0x00, 0x7E, 0xFF, 0xFF, 0x7E, 0x00,
-        0x00, 0xFF, 0xE7, 0xE7, 0xFF, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x18, 0x18, 0x00, 0x00,
-        0x00, 0x00, 0x3C, 0x3C, 0x00, 0x00,
-        0x00, 0x18, 0x7E, 0x7E, 0x18, 0x00,
-        0x00, 0x3C, 0xFF, 0xFF, 0x3C, 0x00,
-        0x00, 0x7E, 0xFF, 0xFF, 0x7E, 0x00,
-        0x00, 0xFF, 0xE7, 0xE7, 0xFF, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    ];
-    
-    return { width: logoWidth, height: logoHeight, data: pattern };
-}
-
-// ============================================
-// Generate QR Code data for Wi-Fi
-// ============================================
-function generateWifiQRData(ssid, password, encryption = 'WPA') {
-    // Wi-Fi QR Code format: WIFI:T:WPA;S:SSID;P:PASSWORD;;
-    let qrData = `WIFI:T:${encryption};S:${ssid};`;
-    if (password) {
-        qrData += `P:${password};`;
-    }
-    qrData += ';';
-    return qrData;
-}
-
-// ============================================
-// Build ESC/POS print data for one voucher
-// ============================================
-function buildVoucherData(code, settings) {
-    let data = '';
-    const prefix = settings.prefix || '1GB';
-    const fontSize = parseInt(settings.fontSize) || 1;
-    const printDashed = settings.printDashedLine;
-    const printWifi = settings.printWifiLogo;
-    const printQR = settings.printQRCode;
-    const wifiSSID = settings.wifiSSID || '';
-    const wifiPassword = settings.wifiPassword || '';
-
-    // Font size mapping (ESC/POS)
-    const fontSizes = {
-        0: COMMANDS.SET_FONT_SIZE(0, 0),  // Normal
-        1: COMMANDS.SET_FONT_SIZE(0, 1),  // Double height
-        2: COMMANDS.SET_FONT_SIZE(1, 0),  // Double width
-        3: COMMANDS.SET_FONT_SIZE(1, 1),  // Double both
-    };
-
-    // Dashed line separator
-    if (printDashed) {
-        data += COMMANDS.ALIGN_LEFT;
-        data += fontSizes[0] || '';
-        data += '- - - - - - - - - - - - - - - - - -\n';
+scanBtn.addEventListener('click', function() {
+    // 1. APK ထဲမှာ Plugin အလုပ်လုပ်မလုပ် စစ်ဆေးခြင်း
+    if (typeof bluetoothSerial === 'undefined') {
+        alert("Bluetooth Plugin မတွေ့ပါ (Browser မှာ ဖွင့်ထားရင် အလုပ်မလုပ်ပါ)");
+        return;
     }
 
-    // Wi-Fi Logo
-    if (printWifi) {
-        const logo = getWifiLogoBitmap();
-        data += COMMANDS.ALIGN_CENTER;
-        data += COMMANDS.SET_FONT_SIZE(0, 0);
-        // Simple text-based Wi-Fi indicator
-        data += '📶 WiFi\n';
-    }
+    // 2. ဖုန်း Bluetooth ပွင့်မပွင့် စစ်ပြီး Pair လုပ်ထားသော စက်များကို ရှာခြင်း
+    bluetoothSerial.isEnabled(
+        function() {
+            bluetoothSerial.list(function(devices) {
+                if (devices.length === 0) {
+                    alert("Pair လုပ်ထားသော Printer မရှိပါ။ ဖုန်း Bluetooth Setting တွင် အရင် Pair လုပ်ပါ။");
+                    return;
+                }
 
-    // Voucher code - main text
-    data += COMMANDS.ALIGN_CENTER;
-    data += fontSizes[fontSize] || fontSizes[1];
-    data += COMMANDS.BOLD_ON;
-    data += `${prefix}: ${code}\n`;
-    data += COMMANDS.BOLD_OFF;
+                // တွေ့ရှိသော Printer စာရင်းကို ပြသခြင်း
+                let deviceListText = "ချိတ်ဆက်မည့် Printer နံပါတ်ကို ရိုက်ထည့်ပါ:\n";
+                devices.forEach((device, index) => {
+                    deviceListText += `${index + 1}. ${device.name} (${device.address})\n`;
+                });
 
-    // QR Code for Wi-Fi
-    if (printQR && wifiSSID) {
-        data += COMMANDS.ALIGN_CENTER;
-        data += COMMANDS.SET_FONT_SIZE(0, 0);
-        const qrData = generateWifiQRData(wifiSSID, wifiPassword);
-        // QR code commands
-        data += buildQRCodeCommands(qrData);
-    }
-
-    // Reset font
-    data += COMMANDS.SET_FONT_SIZE(0, 0);
-    data += COMMANDS.DEFAULT_LINE_SPACING;
-
-    return data;
-}
-
-// ============================================
-// Build QR Code ESC/POS commands
-// ============================================
-function buildQRCodeCommands(data) {
-    let cmds = '';
-    const moduleSize = 4; // QR module size (dots)
-    const errorLevel = 2; // M error correction
-
-    // Set QR code model
-    cmds += GS + '(k\x04\x00111\x30\x02';
-    
-    // Set module size
-    cmds += GS + '(k\x03\x00111\x43' + String.fromCharCode(moduleSize);
-    
-    // Set error correction level
-    cmds += GS + '(k\x03\x00111\x45' + String.fromCharCode(errorLevel + 48);
-    
-    // Store QR data
-    const dataLen = data.length + 3;
-    const pL = dataLen % 256;
-    const pH = Math.floor(dataLen / 256);
-    cmds += GS + '(k' + String.fromCharCode(pL, pH, 49, 80, 48) + data;
-    
-    // Print QR code
-    cmds += GS + '(k\x03\x00111\x51\x30';
-    
-    return cmds;
-}
-
-// ============================================
-// Build complete print job
-// ============================================
-function buildPrintJob(codes, settings) {
-    let data = '';
-    
-    // Initialize printer
-    data += COMMANDS.INIT;
-    
-    // Set paper width (48mm = 384 dots)
-    // Some printers need this
-    data += GS + 'W' + String.fromCharCode(0x00, 0x00); // Left margin
-    data += GS + 'W' + String.fromCharCode(0x80, 0x01); // Print width (384 dots)
-
-    // Header
-    if (settings.printHeader) {
-        data += COMMANDS.ALIGN_CENTER;
-        data += COMMANDS.SET_FONT_SIZE(1, 1);
-        data += COMMANDS.BOLD_ON;
-        data += 'RUIJIE VOUCHER\n';
-        data += COMMANDS.BOLD_OFF;
-        data += COMMANDS.SET_FONT_SIZE(0, 0);
-        data += `Wi-Fi: ${settings.wifiSSID}\n`;
-        if (settings.wifiPassword) {
-            data += `Pass: ${settings.wifiPassword}\n`;
+                let choice = prompt(deviceListText, "1");
+                if (choice !== null) {
+                    let selectedDevice = devices[parseInt(choice) - 1];
+                    if (selectedDevice) {
+                        connectToPrinter(selectedDevice);
+                    }
+                }
+            }, function(err) {
+                alert("Printer ရှာဖွေရာတွင် Error တက်နေပါသည်: " + err);
+            });
+        },
+        function() {
+            alert("ကျေးဇူးပြု၍ ဖုန်းရဲ့ Bluetooth ကို အရင်ဖွင့်ပေးပါ။");
         }
-        data += '\n';
-    }
+    );
+});
 
-    // Print each voucher
-    codes.forEach(code => {
-        for (let i = 0; i < (settings.copies || 1); i++) {
-            data += buildVoucherData(code, settings);
+// 3. ရွေးချယ်လိုက်သော Printer နှင့် ချိတ်ဆက်ခြင်း
+function connectToPrinter(device) {
+    bluetoothSerial.connect(
+        device.address,
+        function() {
+            connectedDeviceAddress = device.address;
+            alert("ချိတ်ဆက်မှု အောင်မြင်ပါသည်: " + device.name);
+            // ဒီနေရာမှာ စာသားအရောင်ပြောင်းတာမျိုး ထည့်နိုင်ပါတယ်
+        },
+        function(error) {
+            alert("ချိတ်ဆက်မရပါ (Printer ပါဝါဖွင့်ထားကြောင်း စစ်ဆေးပါ): " + error);
         }
-    });
-
-    // Feed and cut
-    data += COMMANDS.FEED_LINES(3);
-    data += COMMANDS.PARTIAL_CUT;
-
-    return data;
+    );
 }
-
-// ============================================
-// Bluetooth Connection
-// ============================================
-async function connectBluetooth() {
-    try {
-        const statusEl = document.getElementById('connectionStatus');
-        statusEl.textContent = 'Searching...';
-        statusEl.className = 'status';
-
-        bluetoothDevice = await navigator.bluetooth.requestDevice({
-            filters: [
-                { services: ['000018f0-0000-1000-8000-00805f9b34fb'] }, // Standard printer
-                { namePrefix: 'Printer' },
-                { namePrefix: 'MPT' },
-                { namePrefix: 'GT-' },
-                { namePrefix: 'PT-' },
-                { namePrefix: 'Blue' },
-                { namePrefix: 'RPP' },
-                { namePrefix: 'MTP' },
-                { namePrefix: 'CBP' },
-            ],
-            optionalServices: [
-                '000018f0-0000-1000-8000-00805f9b34fb',
-                '0000ffe0-0000-1000-8000-00805f9b34fb',
-                '0000ffe1-0000-1000-8000-00805f9b34fb',
-                '00001101-0000-1000-8000-00805f9b34fb', // SPP
-                '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-                '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
-            ],
-            acceptAllDevices: true,
-        });
-
-        statusEl.textContent = `Connected: ${bluetoothDevice.name || 'Unknown'}`;
-        statusEl.className = 'status connected';
-
-        bluetoothDevice.addEventListener('gattserverdisconnected', () => {
-            statusEl.textContent = 'Disconnected';
-            statusEl.className = 'status disconnected';
-            printCharacteristic = null;
-        });
-
-        bluetoothServer = await bluetoothDevice.gatt.connect();
-        
-        // Try to find the print service
-        const services = await bluetoothServer.getPrimaryServices();
-        console.log('Available services:', services.map(s => s.uuid));
-
-        // Try common printer service UUIDs
-        const serviceUUIDs = [
-            '000018f0-0000-1000-8000-00805f9b34fb',
-            '0000ffe0-0000-1000-8000-00805f9b34fb',
-            '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-            '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
-            '00001101-0000-1000-8000-00805f9b34fb',
-        ];
-
-        for (const uuid of serviceUUIDs) {
+uid of serviceUUIDs) {
             try {
                 const service = await bluetoothServer.getPrimaryService(uuid);
                 const characteristics = await service.getCharacteristics();
