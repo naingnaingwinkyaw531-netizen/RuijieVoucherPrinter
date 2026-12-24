@@ -7,8 +7,8 @@
     <style>
         body { background-color: #0b132b; color: #ffffff; font-family: sans-serif; padding: 12px; margin: 0; }
         h2 { color: #00e5ff; font-size: 16px; margin: 14px 0 6px 0; }
-        .btn-blue { background: #1e88e5; color: white; border: none; padding: 12px; border-radius: 6px; font-size: 15px; font-weight: bold; width: 100%; margin-top: 6px; cursor: pointer; }
-        .btn-green { background: #2e7d32; color: white; border: none; padding: 14px; border-radius: 8px; font-size: 17px; font-weight: bold; width: 100%; margin-top: 12px; cursor: pointer; }
+        .btn-blue { background: #1e88e5; color: white; border: none; padding: 12px; border-radius: 6px; font-size: 15px; font-weight: bold; width: 100%; margin-top: 6px; }
+        .btn-green { background: #2e7d32; color: white; border: none; padding: 14px; border-radius: 8px; font-size: 17px; font-weight: bold; width: 100%; margin-top: 12px; }
         .row { display: flex; gap: 8px; margin-top: 8px; }
         .col { flex: 1; }
         label { font-size: 12px; color: #cfd8dc; display: block; margin-bottom: 2px; }
@@ -16,12 +16,11 @@
             width: 100%; padding: 7px; box-sizing: border-box; border-radius: 5px;
             border: none; font-size: 14px; background: #fff; color: #000;
         }
-        .mode-box { flex: 1; padding: 10px 6px; border-radius: 8px; text-align: center; font-weight: bold; border: 2px solid #fff; font-size: 13px; cursor: pointer; }
+        .mode-box { flex: 1; padding: 10px 6px; border-radius: 8px; text-align: center; font-weight: bold; border: 2px solid #fff; font-size: 13px; }
         .mode-text { background: #1976d2; }
         .mode-csv { background: #546e7a; }
         .preview-wrapper { background: #1c2541; padding: 10px; border-radius: 8px; text-align: center; margin-top: 8px; overflow-x: auto; }
         canvas { background: #ffffff; border: 1px dashed #00e5ff; max-width: 100%; height: auto; }
-        .small-label { font-size: 11px; color: #90a4ae; }
         .section-box { background: #1c2541; padding: 10px; border-radius: 8px; margin-top: 8px; }
     </style>
 </head>
@@ -29,14 +28,14 @@
 
     <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
     <p id="printerStatus" style="margin:4px 0; font-size:13px;">အဆင်သင့်ဖြစ်ပါပြီ - ခလုတ်ကို နှိပ်ပါ</p>
-    <button type="button" class="btn-blue" onclick="connectPrinter()">🔵 Bluetooth Printer ရှာဖွေ</button>
+    <button type="button" class="btn-blue" id="btnConnect" onclick="connectPrinter()">🔵 Bluetooth Printer ရှာဖွေ</button>
     <div id="deviceList" style="margin-top: 6px;"></div>
 
     <h2>2. စက္ကူအရွယ်အစား (48mm × အနံ)</h2>
     <div class="row">
         <div class="col">
             <label>အလျား (Width):</label>
-            <input type="number" id="paperWidth" value="48" oninput="renderTicketCanvas()">
+            <input type="number" id="paperWidth" value="48" oninput="safeRender()">
         </div>
         <div class="col">
             <label>အနံ (Height):</label>
@@ -44,12 +43,12 @@
                 <option value="10">10 mm</option>
                 <option value="11" selected>11 mm</option>
                 <option value="12">12 mm</option>
-                <option value="custom">Custom (စိတ်ကြိုက်)</option>
+                <option value="custom">Custom</option>
             </select>
         </div>
         <div class="col" id="customHeightBox" style="display:none;">
             <label>Custom (mm):</label>
-            <input type="number" id="customHeight" value="15" oninput="renderTicketCanvas()">
+            <input type="number" id="customHeight" value="15" oninput="safeRender()">
         </div>
     </div>
 
@@ -57,16 +56,16 @@
     <div class="row">
         <div class="col">
             <label>Wi-Fi နာမည်:</label>
-            <input type="text" id="wifiName" value="SAN" oninput="renderTicketCanvas()">
+            <input type="text" id="wifiName" value="SAN" oninput="safeRender()">
         </div>
         <div class="col">
             <label>Package:</label>
-            <input type="text" id="package" value="1GB" oninput="renderTicketCanvas()">
+            <input type="text" id="package" value="1GB" oninput="safeRender()">
         </div>
     </div>
 
     <div class="row">
-        <div class="mode-box mode-text" onclick="printFromText()">
+        <div class="mode-box mode-text" onclick="safeRender()">
             📝 Text<br>ကိုယ်တိုင်ရိုက်မည်
         </div>
         <label class="mode-box mode-csv">
@@ -77,27 +76,27 @@
 
     <div class="row">
         <div class="col">
-            <label>Voucher Code (QR ဖြစ်မည်):</label>
-            <input type="text" id="voucherCode" value="256425" oninput="renderTicketCanvas()">
+            <label>Voucher Code (QR):</label>
+            <input type="text" id="voucherCode" value="256425" oninput="safeRender()">
         </div>
         <div class="col">
             <label>Time / သက်တမ်း:</label>
-            <input type="text" id="validTime" value="30mins" oninput="renderTicketCanvas()">
+            <input type="text" id="validTime" value="30mins" oninput="safeRender()">
         </div>
     </div>
 
-    <!-- Layout & Font Settings -->
+    <!-- Layout Settings -->
     <div class="section-box">
         <div style="font-size:13px; color:#00e5ff; margin-bottom:6px;">🎨 Layout & Font ချိန်ညှိရန်</div>
         
         <div class="row">
             <div class="col">
                 <label>Header / Logo စာသား:</label>
-                <input type="text" id="headerText" value="WiFi Voucher" oninput="renderTicketCanvas()">
+                <input type="text" id="headerText" value="WiFi Voucher" oninput="safeRender()">
             </div>
             <div class="col">
                 <label>Header ပြမလား:</label>
-                <select id="showHeader" onchange="renderTicketCanvas()">
+                <select id="showHeader" onchange="safeRender()">
                     <option value="1">ပြမည်</option>
                     <option value="0">မပြပါ</option>
                 </select>
@@ -107,7 +106,7 @@
         <div class="row" style="margin-top:8px;">
             <div class="col">
                 <label>Font Size:</label>
-                <select id="fontSize" onchange="renderTicketCanvas()">
+                <select id="fontSize" onchange="safeRender()">
                     <option value="small">Small</option>
                     <option value="medium" selected>Medium</option>
                     <option value="large">Large</option>
@@ -115,7 +114,7 @@
             </div>
             <div class="col">
                 <label>Font Style:</label>
-                <select id="fontStyle" onchange="renderTicketCanvas()">
+                <select id="fontStyle" onchange="safeRender()">
                     <option value="bold" selected>Bold</option>
                     <option value="normal">Normal</option>
                 </select>
@@ -125,18 +124,18 @@
         <div class="row" style="margin-top:8px;">
             <div class="col">
                 <label>စာသား Y နေရာ (%):</label>
-                <input type="number" id="textYPos" value="50" min="20" max="80" oninput="renderTicketCanvas()">
+                <input type="number" id="textYPos" value="50" min="20" max="80" oninput="safeRender()">
             </div>
             <div class="col">
                 <label>QR နှင့် စာသား ကြား (px):</label>
-                <input type="number" id="qrGap" value="6" min="2" max="20" oninput="renderTicketCanvas()">
+                <input type="number" id="qrGap" value="6" min="2" max="20" oninput="safeRender()">
             </div>
         </div>
     </div>
 
     <p style="font-weight:bold; margin:10px 0 4px 0; font-size:13px;">Print ထွက်မည့် Ticket ပုံစံ (Live Preview):</p>
     <div class="preview-wrapper">
-        <canvas id="ticketCanvas"></canvas>
+        <canvas id="ticketCanvas" width="384" height="88"></canvas>
     </div>
 
     <button type="button" class="btn-green" onclick="printVoucher()">🖨️ PRINT ထုတ်မည်</button>
