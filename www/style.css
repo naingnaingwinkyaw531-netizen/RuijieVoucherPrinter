@@ -1,1 +1,304 @@
 
+/* ===============================
+   RUIJIE VOUCHER PRINTER
+   Mobile Responsive Design
+================================ */
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    min-height: 100%;
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    background: #0b132b;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+    padding: 12px;
+    margin: 0;
+    min-height: 100vh;
+}
+
+h2 {
+    color: #00e5ff;
+    font-size: 18px;
+    margin: 22px 0 10px;
+    line-height: 1.5;
+}
+
+p {
+    line-height: 1.5;
+}
+
+button,
+input,
+select {
+    font-family: inherit;
+}
+
+button {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Layout */
+
+.row {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+    align-items: stretch;
+}
+
+.col {
+    flex: 1;
+    min-width: 0;
+}
+
+label {
+    display: block;
+    font-size: 14px;
+    color: #cfd8dc;
+    margin-bottom: 6px;
+    line-height: 1.6;
+}
+
+/* Inputs */
+
+input[type="text"],
+input[type="number"],
+select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 48px;
+    padding: 10px 12px;
+    border: 2px solid #dce4ed;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #111111;
+    font-size: 16px;
+    outline: none;
+}
+
+input:focus,
+select:focus {
+    border-color: #00e5ff;
+    box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.15);
+}
+
+/* Buttons */
+
+.btn-blue {
+    display: block;
+    width: 100%;
+    min-height: 54px;
+    padding: 14px;
+    margin-top: 8px;
+    border: none;
+    border-radius: 9px;
+    background: #1e88e5;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: bold;
+    text-align: center;
+}
+
+.btn-blue:active {
+    background: #1565c0;
+    transform: scale(0.99);
+}
+
+.btn-green {
+    display: block;
+    width: 100%;
+    min-height: 68px;
+    padding: 17px;
+    margin-top: 18px;
+    border: none;
+    border-radius: 10px;
+    background: #2e7d32;
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+.btn-green:active {
+    background: #1b5e20;
+}
+
+/* Voucher Import Modes */
+
+.mode-box {
+    flex: 1;
+    min-width: 0;
+    min-height: 90px;
+    padding: 14px 7px;
+    border: 2px solid #ffffff;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.6;
+    cursor: pointer;
+}
+
+.mode-text {
+    background: #1976d2;
+    color: #ffffff;
+}
+
+.mode-csv {
+    background: #546e7a;
+    color: #ffffff;
+}
+
+.mode-box:active {
+    opacity: 0.8;
+}
+
+/* Settings */
+
+.section-box {
+    background: #1c2541;
+    padding: 15px;
+    border-radius: 12px;
+    margin-top: 16px;
+    border: 1px solid rgba(255,255,255,0.05);
+}
+
+.section-box > div:first-child {
+    font-size: 16px !important;
+    color: #00e5ff !important;
+    margin-bottom: 12px !important;
+}
+
+.section-box .row {
+    margin-top: 10px;
+}
+
+/* Preview */
+
+.preview-wrapper {
+    background: #1c2541;
+    padding: 15px;
+    border-radius: 12px;
+    margin-top: 10px;
+    text-align: center;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+#ticketCanvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #ffffff;
+    border: 2px dashed #00e5ff;
+    image-rendering: pixelated;
+    margin: 0 auto;
+}
+
+#previewInfo {
+    color: #00e5ff;
+    font-size: 13px;
+    margin-top: 8px;
+}
+
+/* Bluetooth Device List */
+
+#deviceList {
+    margin-top: 10px;
+}
+
+.device-button {
+    display: block;
+    width: 100%;
+    padding: 13px;
+    margin-top: 7px;
+    border: 1px solid #00e5ff;
+    border-radius: 8px;
+    background: #1c2541;
+    color: #ffffff;
+    font-size: 14px;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.device-button:active {
+    background: #263b62;
+}
+
+/* Printer Status */
+
+#printerStatus {
+    padding: 8px 0;
+    color: #dce4ed;
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+/* Mobile */
+
+@media screen and (max-width: 400px) {
+    body {
+        padding: 10px;
+    }
+
+    h2 {
+        font-size: 16px;
+    }
+
+    .row {
+        gap: 7px;
+    }
+
+    label {
+        font-size: 12px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+        height: 44px;
+        font-size: 14px;
+        padding: 8px;
+    }
+
+    .mode-box {
+        min-height: 82px;
+        font-size: 13px;
+    }
+
+    .section-box {
+        padding: 11px;
+    }
+
+    .btn-green {
+        font-size: 18px;
+    }
+}
+
+/* Large Screens */
+
+@media screen and (min-width: 600px) {
+    body {
+        max-width: 650px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+}
+
