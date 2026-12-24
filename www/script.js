@@ -123,7 +123,62 @@ function printFromText() {
 }
 
 // ၄။ ESC/POS Command ဖြင့် QR Code + Voucher Code တွဲထုတ်ခြင်း
-function buildEscPosCommands(wifiName, code, pkg, dev, validTime) {
+function // ၄။ လက်ထဲက ပုံစံအတိုင်း ကျစ်ကျစ်လျစ်လျစ် ဖြတ်မျဉ်းပါသော ESC/POS Command
+function buildEscPosCommands(pkg, code) {
+    const ESC = "\x1B";
+    let cmd = "";
+
+    cmd += ESC + "@";               // Printer reset
+    cmd += ESC + "3" + "\x14";      // စာကြောင်းအကွာအဝေး ကျဉ်းခြင်း (Line spacing compact)
+    cmd += ESC + "a" + "\x01";      // စာသား အလယ်ပို့ခြင်း (Center align)
+
+    // Package စာသား (ဥပမာ- 1GB: ) ကို စာလုံးအသေးဖြင့် ရိုက်ခြင်း
+    cmd += ESC + "!" + "\x00";      // Normal font size
+    cmd += pkg + ": ";
+
+    // Voucher Code (ဥပမာ- 533000) ကို စာလုံးအကြီး ရှည်ရှည်ဖြင့် ကပ်ရိုက်ခြင်း
+    cmd += ESC + "!" + "\x10";      // Double height (ဒေါင်လိုက် စာလုံးအကြီး)
+    cmd += code + "\n";
+
+    // ဖြတ်စက်ရာ မျဉ်းဆက်လေး ထည့်ခြင်း
+    cmd += ESC + "!" + "\x00";      // Normal font ပြန်ပြောင်းခြင်း
+    cmd += "- - - - - - - - - - - - - - - -\n";
+
+    return cmd;
+}
+
+// ၅။ PRINT ခလုတ်နှိပ်လျှင် အလုပ်လုပ်မည့်အပိုင်း
+function printVoucher() {
+    if (!connectedDevice) {
+        alert("⚠️ Bluetooth Printer ကို အရင်ချိတ်ဆက်ပေးပါ။");
+        return;
+    }
+
+    const pkg = document.getElementById("package").value || "1GB";
+    const singleCode = document.getElementById("voucherCode").value || "262231";
+    const singleTime = document.getElementById("validTime").value || "30mins";
+
+    const itemsToPrint = csvVouchers.length > 0 ? csvVouchers : [{ code: singleCode, time: singleTime }];
+
+    let fullData = "";
+    itemsToPrint.forEach(item => {
+        fullData += buildEscPosCommands(pkg, item.code);
+    });
+
+    // အားလုံးရိုက်ပြီးမှ အောက်ဆုံးတွင် စာရွက်ဖြတ်ရန် အနည်းငယ်သာ တွန်းထုတ်ခြင်း
+    fullData += "\n\n";
+
+    bluetoothSerial.write(
+        fullData,
+        function () {
+            alert("✅ Voucher (" + itemsToPrint.length + ") စောင် Print ထုတ်ပြီးပါပြီ!");
+        },
+        function (err) {
+            alert("❌ Print ထုတ်ရာတွင် Error တက်နေပါသည်: " + err);
+        }
+    );
+}
+(wifiName, code, pkg, dev, validTime) {
     const ESC = "\x1B";
     const GS = "\x1D";
     let cmd = "";
@@ -165,7 +220,62 @@ function buildEscPosCommands(wifiName, code, pkg, dev, validTime) {
 }
 
 // ၅။ PRINT ခလုတ်နှိပ်လျှင် အလုပ်လုပ်မည့်အပိုင်း
+function // ၄။ လက်ထဲက ပုံစံအတိုင်း ကျစ်ကျစ်လျစ်လျစ် ဖြတ်မျဉ်းပါသော ESC/POS Command
+function buildEscPosCommands(pkg, code) {
+    const ESC = "\x1B";
+    let cmd = "";
+
+    cmd += ESC + "@";               // Printer reset
+    cmd += ESC + "3" + "\x14";      // စာကြောင်းအကွာအဝေး ကျဉ်းခြင်း (Line spacing compact)
+    cmd += ESC + "a" + "\x01";      // စာသား အလယ်ပို့ခြင်း (Center align)
+
+    // Package စာသား (ဥပမာ- 1GB: ) ကို စာလုံးအသေးဖြင့် ရိုက်ခြင်း
+    cmd += ESC + "!" + "\x00";      // Normal font size
+    cmd += pkg + ": ";
+
+    // Voucher Code (ဥပမာ- 533000) ကို စာလုံးအကြီး ရှည်ရှည်ဖြင့် ကပ်ရိုက်ခြင်း
+    cmd += ESC + "!" + "\x10";      // Double height (ဒေါင်လိုက် စာလုံးအကြီး)
+    cmd += code + "\n";
+
+    // ဖြတ်စက်ရာ မျဉ်းဆက်လေး ထည့်ခြင်း
+    cmd += ESC + "!" + "\x00";      // Normal font ပြန်ပြောင်းခြင်း
+    cmd += "- - - - - - - - - - - - - - - -\n";
+
+    return cmd;
+}
+
+// ၅။ PRINT ခလုတ်နှိပ်လျှင် အလုပ်လုပ်မည့်အပိုင်း
 function printVoucher() {
+    if (!connectedDevice) {
+        alert("⚠️ Bluetooth Printer ကို အရင်ချိတ်ဆက်ပေးပါ။");
+        return;
+    }
+
+    const pkg = document.getElementById("package").value || "1GB";
+    const singleCode = document.getElementById("voucherCode").value || "262231";
+    const singleTime = document.getElementById("validTime").value || "30mins";
+
+    const itemsToPrint = csvVouchers.length > 0 ? csvVouchers : [{ code: singleCode, time: singleTime }];
+
+    let fullData = "";
+    itemsToPrint.forEach(item => {
+        fullData += buildEscPosCommands(pkg, item.code);
+    });
+
+    // အားလုံးရိုက်ပြီးမှ အောက်ဆုံးတွင် စာရွက်ဖြတ်ရန် အနည်းငယ်သာ တွန်းထုတ်ခြင်း
+    fullData += "\n\n";
+
+    bluetoothSerial.write(
+        fullData,
+        function () {
+            alert("✅ Voucher (" + itemsToPrint.length + ") စောင် Print ထုတ်ပြီးပါပြီ!");
+        },
+        function (err) {
+            alert("❌ Print ထုတ်ရာတွင် Error တက်နေပါသည်: " + err);
+        }
+    );
+}
+() {
     if (!connectedDevice) {
         alert("⚠️ Bluetooth Printer ကို အရင်ချိတ်ဆက်ပေးပါ။");
         return;
