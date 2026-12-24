@@ -1,58 +1,154 @@
 let connectedDevice = null;
 let csvVouchers = [];
 
-function updatePreviewQR(text) {
-    const qrContainer = document.getElementById("previewQr");
-    if (!qrContainer) return;
-    qrContainer.innerHTML = "";
-    if (typeof QRCode !== "undefined") {
-        new QRCode(qrContainer, {
-            text: text || "533000",
-            width: 110,
-            height: 110
-        });
-    } else {
-        qrContainer.textContent = "[QR: " + text + "]";
-    }
-}
+// 1mm = 8 dots (203 DPI Thermal Printer Standard)
+const DOTS_PER_MM = 8;
 
 document.addEventListener("deviceready", function () {
     const statusEl = document.getElementById("printerStatus");
     if (statusEl) {
         statusEl.textContent = "✅ စနစ်အဆင်သင့်ဖြစ်ပါပြီ - ခလုတ်ကို နှိပ်ပါ";
     }
+    renderTicketCanvas();
 }, false);
 
 document.addEventListener("DOMContentLoaded", function () {
-    const inputs = [
-        { id: "wifiName", target: "previewWifi" },
-        { id: "voucherCode", target: "previewCode" },
-        { id: "package", target: "previewPkg" },
-        { id: "validTime", target: "previewTime" }
-    ];
-
-    inputs.forEach(item => {
-        const el = document.getElementById(item.id);
-        if (el) {
-            el.addEventListener("input", () => {
-                const targetEl = document.getElementById(item.target);
-                if (targetEl) {
-                    targetEl.textContent = el.value;
-                }
-                if (item.id === "voucherCode") {
-                    updatePreviewQR(el.value);
-                }
-            });
-        }
-    });
-
-    updatePreviewQR(document.getElementById("voucherCode").value);
+    renderTicketCanvas();
 });
+
+function onHeightPresetChange() {
+    const preset = document.getElementById("heightPreset").value;
+    const customBox = document.getElementById("customHeightBox");
+    customBox.style.display = (preset === "custom") ? "block" : "none";
+    renderTicketCanvas();
+}
+
+function getDimensionsMM() {
+    const w = parseFloat(document.getElementById("paperWidth").value) || 48;
+    const preset = document.getElementById("heightPreset").value;
+    const h = (preset === "custom")
+        ? (parseFloat(document.getElementById("customHeight").value) || 15)
+        : parseFloat(preset);
+    return { widthMM: w, heightMM: h };
+}
+
+// Ticket ပုံစံကို Canvas ပေါ်တွင် တိတိကျကျ ဆွဲခြင်း (ဘယ်ဘက် QR + ညာဘက် စာသား)
+function drawTicketToCanvas(canvas, wifi, pkg, code, time) {
+    const { widthMM, heightMM } = getDimensionsMM();
+    const widthPx = Math.round(widthMM * DOTS_PER_MM);   // 48mm * 8 = 384px
+    const heightPx = Math.round(heightMM * DOTS_PER_MM); // 12mm * 8 = 96px
+
+    canvas.width = widthPx;
+    canvas.height = heightPx;
+
+    const ctx = canvas.getContext("2d");
+    // အဖြူရောင် နောက်ခံဖြည့်ခြင်း
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, widthPx, heightPx);
+
+    // ဖြတ်မျဉ်း အောက်ခြေတွင် ဆွဲခြင်း
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, heightPx - 2, widthPx, 2);
+
+    // QR Code အရွယ်အစား (အမြင့်အပြည့်နီးပါး ယူမည်)
+    const qrSize = Math.max(64, heightPx - 8);
+    const qrX = 4;
+    const qrY = Math.floor((heightPx - qrSize) / 2);
+
+    // QRCode.js ဖြင့် QR ပုံထုတ်ပြီး Canvas ပေါ်ကူးဆွဲခြင်း
+    const hiddenDiv = document.getElementById("hiddenQr");
+    hiddenDiv.innerHTML = "";
+
+    if (typeof QRCode !== "undefined") {
+        new QRCode(hiddenDiv, {
+            text: code,
+            width: qrSize,
+            height: qrSize,
+            colorDark: "#000000",
+            colorLight: "#FFFFFF",
+            correctLevel: QRCode.CorrectLevel.L
+        });
+
+        const qrCanvas = hiddenDiv.querySelector("canvas");
+        if (qrCanvas) {
+            ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
+        }
+    }
+
+    // ညာဘက်ခြမ်း စာသားများ ရေးသားခြင်း
+    const textX = qrX + qrSize + 10;
+    ctx.fillStyle = "#000000";
+    ctx.textBaseline = "middle";
+
+    // စက္ကူအနံပေါ်မူတည်၍ Font Size ချိန်ညှိခြင်း
+    const smallFont = Math.max(13, Math.floor(heightPx * 0.21));
+    const bigFont = Math.max(18, Math.floor(heightPx * 0.30));
+
+    // အပေါ်ကြောင်း: Wi-Fi နာမည် + Package
+    ctx.font = "bold " + smallFont + "px sans-serif";
+    ctx.fillText("📶 " + wifi + " (" + pkg + ")", textX, heightPx * 0.24);
+
+    // အလယ်ကြောင်း: Voucher Code (စာလုံးအကြီး)
+    ctx.font = "bold " + bigFont + "px monospace";
+    ctx.fillText(code, textX, heightPx * 0.56);
+
+    // အောက်ကြောင်း: သက်တမ်း (Time)
+    ctx.font = smallFont + "px sans-serif";
+    ctx.fillText("Time: " + time, textX, heightPx * 0.84);
+}
+
+function renderTicketCanvas() {
+    const canvas = document.getElementById("ticketCanvas");
+    if (!canvas) return;
+    const wifi = document.getElementById("wifiName").value || "SAN";
+    const pkg = document.getElementById("package").value || "1GB";
+    const code = document.getElementById("voucherCode").value || "256425";
+    const time = document.getElementById("validTime").value || "30mins";
+
+    drawTicketToCanvas(canvas, wifi, pkg, code, time);
+}
+
+// Canvas ပုံကို Thermal Printer ESC/POS Raster Bitmap (GS v 0) သို့ ပြောင်းခြင်း
+function canvasToEscPosBytes(canvas) {
+    const ctx = canvas.getContext("2d");
+    const width = canvas.width;
+    const height = canvas.height;
+    const imgData = ctx.getImageData(0, 0, width, height).data;
+
+    const bytesPerRow = Math.ceil(width / 8);
+    const xL = bytesPerRow & 0xFF;
+    const xH = (bytesPerRow >> 8) & 0xFF;
+    const yL = height & 0xFF;
+    const yH = (height >> 8) & 0xFF;
+
+    // GS v 0 command header
+    const bytes = [0x1D, 0x76, 0x30, 0x00, xL, xH, yL, yH];
+
+    for (let y = 0; y < height; y++) {
+        for (let byteIdx = 0; byteIdx < bytesPerRow; byteIdx++) {
+            let b = 0;
+            for (let bit = 0; bit < 8; bit++) {
+                const x = byteIdx * 8 + bit;
+                if (x < width) {
+                    const idx = (y * width + x) * 4;
+                    const r = imgData[idx];
+                    const g = imgData[idx + 1];
+                    const bl = imgData[idx + 2];
+                    const brightness = (r + g + bl) / 3;
+                    if (brightness < 140) {
+                        b |= (1 << (7 - bit));
+                    }
+                }
+            }
+            bytes.push(b);
+        }
+    }
+    return bytes;
+}
 
 // ၁။ Bluetooth Printer ရှာဖွေခြင်း
 function connectPrinter() {
     const statusEl = document.getElementById("printerStatus");
-
     if (typeof bluetoothSerial === "undefined") {
         statusEl.innerHTML = "<span style='color:#ff5252;'>❌ Bluetooth Plugin မတွေ့ပါ။</span>";
         return;
@@ -90,7 +186,7 @@ function scanBluetoothDevices() {
                     devices.forEach(dev => {
                         const btn = document.createElement("button");
                         btn.type = "button";
-                        btn.textContent = "🖨️ " + (dev.name || "Unknown Printer") + " (" + dev.address + ")";
+                        btn.textContent = "🖨️ " + (dev.name || "Printer") + " (" + dev.address + ")";
                         btn.style.cssText = "display:block; width:100%; margin:6px 0; padding:12px; background:#e3f2fd; border:2px solid #2196f3; border-radius:6px; text-align:left; font-weight:bold; color:#000;";
                         btn.onclick = () => selectAndConnect(dev);
                         listEl.appendChild(btn);
@@ -107,7 +203,6 @@ function scanBluetoothDevices() {
     );
 }
 
-// ၂။ Printer နှင့် ချိတ်ဆက်ခြင်း
 function selectAndConnect(device) {
     const statusEl = document.getElementById("printerStatus");
     statusEl.innerHTML = "⏳ " + (device.name || "Printer") + " နှင့် ချိတ်ဆက်နေပါသည်...";
@@ -125,7 +220,7 @@ function selectAndConnect(device) {
     );
 }
 
-// ၃။ CSV ဖိုင်ထည့်သွင်းခြင်း
+// ၂။ CSV ဖိုင်ထည့်သွင်းခြင်း
 function handleFileUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -152,9 +247,7 @@ function handleFileUpload(event) {
         if (csvVouchers.length > 0) {
             document.getElementById("voucherCode").value = csvVouchers[0].code;
             document.getElementById("validTime").value = csvVouchers[0].time;
-            document.getElementById("previewCode").textContent = csvVouchers[0].code;
-            document.getElementById("previewTime").textContent = csvVouchers[0].time;
-            updatePreviewQR(csvVouchers[0].code);
+            renderTicketCanvas();
             alert("✅ Voucher စုစုပေါင်း (" + csvVouchers.length + ") ခု ဖတ်ယူပြီးပါပြီ။");
         } else {
             alert("⚠️ CSV ဖိုင်ထဲတွင် Voucher Code မတွေ့ပါ။");
@@ -168,61 +261,7 @@ function printFromText() {
     alert("ကိုယ်တိုင်ရိုက်ထည့်ထားသော Voucher Code တစ်ခုတည်းကို Print ထုတ်ပါမည်။");
 }
 
-// ၄။ စာသားကို Byte Array ပြောင်းခြင်း
-function stringToBytes(str) {
-    const bytes = [];
-    for (let i = 0; i < str.length; i++) {
-        bytes.push(str.charCodeAt(i) & 0xFF);
-    }
-    return bytes;
-}
-
-// ၅။ ESC/POS QR Code + စာသား Command တည်ဆောက်ခြင်း
-function buildVoucherBytes(wifi, pkg, code, time) {
-    let bytes = [];
-
-    // Printer Reset & Center Align
-    bytes.push(0x1B, 0x40);
-    bytes.push(0x1B, 0x61, 0x01);
-
-    // Wi-Fi နာမည် (Bold)
-    bytes.push(0x1B, 0x21, 0x08);
-    bytes.push(...stringToBytes("Wi-Fi: " + wifi + "\n\n"));
-
-    // --- QR Code Command (GS ( k) ---
-    const qrData = stringToBytes(code);
-    const storeLen = qrData.length + 3;
-    const pL = storeLen & 0xFF;
-    const pH = (storeLen >> 8) & 0xFF;
-
-    // 1. QR Model 2
-    bytes.push(0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00);
-    // 2. QR Size (6 = အလယ်အလတ် အရွယ်အစား၊ ကြီးချင်လျှင် 7 သို့မဟုတ် 8 ပြောင်းပါ)
-    bytes.push(0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x06);
-    // 3. Error Correction Level (L)
-    bytes.push(0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x30);
-    // 4. Store QR Data
-    bytes.push(0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30);
-    bytes.push(...qrData);
-    // 5. Print QR Code
-    bytes.push(0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30);
-    bytes.push(...stringToBytes("\n"));
-
-    // Package နှင့် Voucher Code
-    bytes.push(0x1B, 0x21, 0x00);
-    bytes.push(...stringToBytes(pkg + ": "));
-    bytes.push(0x1B, 0x21, 0x10);
-    bytes.push(...stringToBytes(code + "\n"));
-
-    // သက်တမ်း နှင့် ဖြတ်မျဉ်း
-    bytes.push(0x1B, 0x21, 0x00);
-    bytes.push(...stringToBytes("Time: " + time + "\n"));
-    bytes.push(...stringToBytes("- - - - - - - - - - - - - - - -\n"));
-
-    return bytes;
-}
-
-// ၆။ PRINT ခလုတ်နှိပ်လျှင် အလုပ်လုပ်မည့်အပိုင်း
+// ၃။ PRINT ထုတ်ခြင်း
 function printVoucher() {
     if (!connectedDevice) {
         alert("⚠️ Bluetooth Printer ကို အရင်ချိတ်ဆက်ပေးပါ။");
@@ -231,26 +270,4 @@ function printVoucher() {
 
     const wifi = document.getElementById("wifiName").value || "SAN";
     const pkg = document.getElementById("package").value || "1GB";
-    const singleCode = document.getElementById("voucherCode").value || "533000";
-    const singleTime = document.getElementById("validTime").value || "30mins";
-
-    const itemsToPrint = csvVouchers.length > 0 ? csvVouchers : [{ code: singleCode, time: singleTime }];
-
-    let allBytes = [];
-    itemsToPrint.forEach(item => {
-        allBytes.push(...buildVoucherBytes(wifi, pkg, item.code, item.time));
-    });
-    allBytes.push(...stringToBytes("\n\n"));
-
-    const buffer = new Uint8Array(allBytes).buffer;
-
-    bluetoothSerial.write(
-        buffer,
-        function () {
-            alert("✅ Voucher (" + itemsToPrint.length + ") စောင် QR Code နှင့်တကွ Print ထုတ်ပြီးပါပြီ!");
-        },
-        function (err) {
-            alert("❌ Print ထုတ်ရာတွင် Error တက်နေပါသည်: " + err);
-        }
-    );
-}
+    const singleCode = document.getElementById("voucherCode").value || "256425";
