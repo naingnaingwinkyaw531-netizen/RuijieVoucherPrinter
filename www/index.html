@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Ruijie Voucher Printer</title>
     <link rel="stylesheet" href="style.css">
+    <script src="https://cloudflare.com"></script>
     <style>
         body { background-color: #0b132b; color: #ffffff; font-family: sans-serif; padding: 15px; margin: 0; }
         h2 { color: #00e5ff; font-size: 18px; margin-top: 20px; }
@@ -17,7 +18,7 @@
         .mode-text { background: #1976d2; }
         .mode-csv { background: #546e7a; }
         .preview-card { background: #ffffff; color: #000000; padding: 20px; border-radius: 8px; text-align: center; margin-top: 12px; }
-        .qr-placeholder { border: 2px dashed #333; width: 110px; height: 110px; margin: 12px auto; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+        #previewQr { width: 120px; height: 120px; margin: 12px auto; display: flex; align-items: center; justify-content: center; }
     </style>
 </head>
 <body>
@@ -63,7 +64,7 @@
     <p style="font-weight:bold; margin-top:15px;">Print ထွက်မည့် ပုံစံနမူနာ (Live Preview):</p>
     <div class="preview-card">
         <div style="font-weight:bold;">📶 <span id="previewWifi">SAN</span></div>
-        <div class="qr-placeholder">[QR CODE]</div>
+        <div id="previewQr"></div>
         <div style="font-size:18px;">
             <span id="previewPkg">1GB</span>: <strong id="previewCode" style="font-size:22px;">533000</strong>
         </div>
@@ -72,7 +73,6 @@
 
     <button type="button" class="btn-green" onclick="printVoucher()">🖨️ PRINT ထုတ်မည်</button>
 
-    <!-- Cordova နှင့် Script ဖိုင်များ ချိတ်ဆက်ခြင်း -->
     <script src="cordova.js"></script>
     <script src="script.js"></script>
 </body>
