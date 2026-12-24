@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bluetooth 58mm Printer</title>
     <link rel="stylesheet" href="style.css">
-</head>
     <script src="cordova.js"></script>
+</head>
 <body>
 
 <!-- ========== Section 1: Bluetooth Printer Connection ========== -->
@@ -16,15 +16,14 @@
     <button id="btnConnect" class="btn-primary" onclick="connectPrinter()">
         🔵 Bluetooth Printer ရှာဖွေ
     </button>
-    <div id="printerStatus" class="status"></div>
-    <div id="deviceList" class="device-list"></div>
+    <div id="printerStatus" class="status" style="margin-top:10px;"></div>
+    <div id="deviceList" class="device-list" style="margin-top:10px;"></div>
 </div>
 
 <!-- ========== Section 2: Wi-Fi Voucher Label Settings ========== -->
 <div class="card">
     <h2>2. တစ်ရှူးအရွယ်အစား နှင့် ဒီဇိုင်း ရွေးချယ်ရန်</h2>
 
-    <!-- Label Size -->
     <label><strong>တစ်ရှူးအရွယ်အစား (48mm × အနံ):</strong></label>
     <select id="labelSize">
         <option value="48x12">48mm × 12mm (အနေတော်)</option>
@@ -34,7 +33,6 @@
         <option value="48x30">48mm × 30mm</option>
     </select>
 
-    <!-- Logo & Font -->
     <div class="row">
         <div class="col">
             <label><strong>Wi-Fi Logo ဒီဇိုင်း:</strong></label>
@@ -56,7 +54,6 @@
         </div>
     </div>
 
-    <!-- Wi-Fi Details -->
     <div class="row three-col">
         <div class="col">
             <label><strong>Wi-Fi နာမည်:</strong></label>
@@ -64,7 +61,7 @@
         </div>
         <div class="col">
             <label><strong>Package:</strong></label>
-            <input type="text" id="package" placeholder="1.5GB" value="1.5GB">
+            <input type="text" id="package" placeholder="1GB" value="1GB">
         </div>
         <div class="col">
             <label><strong>Device:</strong></label>
@@ -72,22 +69,20 @@
         </div>
     </div>
 
-    <!-- Action Buttons -->
     <div class="row action-buttons">
-        <button class="btn-primary btn-large" onclick="printFromText()">
+        <button type="button" class="btn-primary btn-large" onclick="printFromText()">
             📝 Text ကိုယ်တိုင်ရိုက်မည်
         </button>
-        <button class="btn-secondary btn-large" onclick="document.getElementById('fileInput').click()">
+        <button type="button" class="btn-secondary btn-large" onclick="document.getElementById('fileInput').click()">
             📊 Excel / CSV စီင်ထည့်မည်
         </button>
-        <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleFileUpload(event)">
+        <input type="file" id="fileInput" accept=".csv,.txt" style="display:none" onchange="handleFileUpload(event)">
     </div>
 
-    <!-- Voucher Code & Time -->
     <div class="row">
         <div class="col">
             <label><strong>Voucher Code / QR စာသား:</strong></label>
-            <input type="text" id="voucherCode" placeholder="262231" value="262231">
+            <input type="text" id="voucherCode" placeholder="533000" value="533000">
         </div>
         <div class="col">
             <label><strong>Time / သက်တမ်း:</strong></label>
@@ -95,28 +90,179 @@
         </div>
     </div>
 
-    <!-- Live Preview -->
     <label><strong>Print တွက်မည် ပုံစံမူ (Live Preview):</strong></label>
-    <div id="livePreview" class="preview-box">
-        <div class="preview-label">
-            <div class="preview-wifi-icon">📶</div>
-            <div class="preview-text">
-                <div class="preview-title">Wi-Fi Voucher</div>
-                <div class="preview-network">Network: <span id="previewWifi">SAN</span></div>
-                <div class="preview-code">Code: <span id="previewCode">262231</span></div>
-                <div class="preview-package">Package: <span id="previewPkg">1.5GB</span></div>
-                <div class="preview-device">Device: <span id="previewDev">Device 2</span></div>
-                <div class="preview-time">Valid: <span id="previewTime">30mins</span></div>
-            </div>
+    <div id="livePreview" class="preview-box" style="padding:10px; text-align:center;">
+        <div style="font-size:16px; color:#000;">
+            <span id="previewPkg">1GB</span>: <strong style="font-size:24px;" id="previewCode">533000</strong>
         </div>
+        <div style="color:#555; letter-spacing:2px;">- - - - - - - - - - - - - -</div>
     </div>
 
-    <!-- Print Button -->
-    <button id="btnPrint" class="btn-print" onclick="printVoucher()">
+    <button type="button" id="btnPrint" class="btn-print" onclick="printVoucher()">
         🖨️ PRINT လုပ်မည်
     </button>
 </div>
 
-<script src="script.js"></script>
-</body>
-</html>
+<script>
+let connectedDevice = null;
+let csvVouchers = [];
+
+document.addEventListener("DOMContentLoaded", function () {
+    const pkgInput = document.getElementById("package");
+    const codeInput = document.getElementById("voucherCode");
+
+    if (pkgInput) {
+        pkgInput.addEventListener("input", () => {
+            document.getElementById("previewPkg").textContent = pkgInput.value;
+        });
+    }
+    if (codeInput) {
+        codeInput.addEventListener("input", () => {
+            document.getElementById("previewCode").textContent = codeInput.value;
+        });
+    }
+});
+
+function connectPrinter() {
+    const statusEl = document.getElementById("printerStatus");
+
+    if (typeof bluetoothSerial === "undefined") {
+        statusEl.innerHTML = "<span style='color:red;'>❌ APK အတွင်း၌သာ Bluetooth အလုပ်လုပ်ပါသည်။</span>";
+        return;
+    }
+
+    if (window.cordova && cordova.plugins && cordova.plugins.permissions) {
+        const permissions = cordova.plugins.permissions;
+        const list = [
+            permissions.BLUETOOTH_CONNECT,
+            permissions.BLUETOOTH_SCAN,
+            permissions.ACCESS_FINE_LOCATION
+        ];
+        permissions.requestPermissions(list, function () {
+            scanBluetoothDevices();
+        }, function () {
+            scanBluetoothDevices();
+        });
+    } else {
+        scanBluetoothDevices();
+    }
+}
+
+function scanBluetoothDevices() {
+    const statusEl = document.getElementById("printerStatus");
+    const listEl = document.getElementById("deviceList");
+
+    statusEl.innerHTML = "🔍 Bluetooth Printer ရှာဖွေနေပါသည်...";
+    listEl.innerHTML = "";
+
+    bluetoothSerial.isEnabled(
+        function () {
+            bluetoothSerial.list(
+                function (devices) {
+                    if (devices.length === 0) {
+                        statusEl.innerHTML = "<span style='color:orange;'>⚠️ Pair လုပ်ထားသော Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting တွင် အရင် Pair လုပ်ပါ။</span>";
+                        return;
+                    }
+                    statusEl.innerHTML = "ချိတ်ဆက်မည့် Printer ကို နှိပ်ရွေးပါ:";
+                    devices.forEach(dev => {
+                        const btn = document.createElement("button");
+                        btn.type = "button";
+                        btn.textContent = "🖨️ " + (dev.name || "Unknown") + " (" + dev.address + ")";
+                        btn.style.cssText = "display:block; width:100%; margin:6px 0; padding:10px; background:#e3f2fd; border:1px solid #2196f3; border-radius:6px; text-align:left; font-weight:bold; color:#000;";
+                        btn.onclick = () => selectAndConnect(dev);
+                        listEl.appendChild(btn);
+                    });
+                },
+                function (err) {
+                    statusEl.innerHTML = "<span style='color:red;'>Error: " + err + "</span>";
+                }
+            );
+        },
+        function () {
+            statusEl.innerHTML = "<span style='color:red;'>❌ ဖုန်း Bluetooth ကို အရင်ဖွင့်ပေးပါ။</span>";
+        }
+    );
+}
+
+function selectAndConnect(device) {
+    const statusEl = document.getElementById("printerStatus");
+    statusEl.innerHTML = "⏳ " + device.name + " နှင့် ချိတ်ဆက်နေပါသည်...";
+
+    bluetoothSerial.connect(
+        device.address,
+        function () {
+            connectedDevice = device;
+            statusEl.innerHTML = "<span style='color:lightgreen; font-weight:bold;'>✅ ချိတ်ဆက်ပြီးပါပြီ: " + device.name + "</span>";
+            document.getElementById("deviceList").innerHTML = "";
+        },
+        function (err) {
+            statusEl.innerHTML = "<span style='color:red;'>❌ ချိတ်ဆက်မရပါ: " + err + "</span>";
+        }
+    );
+}
+
+function handleFileUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function (e) {
+        const text = e.target.result;
+        const lines = text.split(/\r?\n/).filter(line => line.trim() !== "");
+        csvVouchers = [];
+
+        lines.forEach((line, idx) => {
+            const cols = line.split(",");
+            const code = cols[0] ? cols[0].replace(/"/g, "").trim() : "";
+            const time = cols[1] ? cols[1].replace(/"/g, "").trim() : document.getElementById("validTime").value;
+
+            if (idx === 0 && (code.toLowerCase().includes("code") || code.toLowerCase().includes("voucher"))) {
+                return;
+            }
+            if (code) {
+                csvVouchers.push({ code: code, time: time });
+            }
+        });
+
+        if (csvVouchers.length > 0) {
+            document.getElementById("voucherCode").value = csvVouchers[0].code;
+            document.getElementById("previewCode").textContent = csvVouchers[0].code;
+            alert("✅ Voucher (" + csvVouchers.length + ") ခု ဖတ်ယူပြီးပါပြီ။ PRINT နှိပ်၍ ထုတ်နိုင်ပါသည်။");
+        } else {
+            alert("⚠️ CSV ဖိုင်ထဲတွင် Voucher Code မတွေ့ပါ။");
+        }
+    };
+    reader.readAsText(file);
+}
+
+function printFromText() {
+    csvVouchers = [];
+    alert("ကိုယ်တိုင်ရိုက်ထည့်ထားသော Voucher Code တစ်ခုတည်းကို Print ထုတ်ပါမည်။");
+}
+
+function buildEscPosCommands(pkg, code) {
+    const ESC = "\x1B";
+    let cmd = "";
+
+    cmd += ESC + "@";               // Reset
+    cmd += ESC + "3" + "\x14";      // Line spacing ကျဉ်းခြင်း
+    cmd += ESC + "a" + "\x01";      // Center align
+
+    cmd += ESC + "!" + "\x00";      // Normal font
+    cmd += pkg + ": ";
+
+    cmd += ESC + "!" + "\x10";      // Double height
+    cmd += code + "\n";
+
+    cmd += ESC + "!" + "\x00";      // Normal font
+    cmd += "- - - - - - - - - - - - - - - -\n";
+
+    return cmd;
+}
+
+function printVoucher() {
+    if (!connectedDevice) {
+        alert("⚠️ Bluetooth Printer ကို အရင်ချိတ်ဆက်ပေးပါ။");
+        return;
+    }
+
