@@ -100,4 +100,3 @@ var QRGen = (function() {
     }
     return { makeQR: makeQR };
 })();
-
