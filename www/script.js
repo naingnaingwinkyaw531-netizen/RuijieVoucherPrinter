@@ -189,32 +189,7 @@ function doPrint() {
 }
 
 resetPositions();
-   var h = getHeightPx();
-    var qS = parseInt(document.getElementById("qrSize").value) || 64;
-    if (qS > h - 12) { qS = h - 12; document.getElementById("qrSize").value = qS; }
-    items.qr = { x: 10, y: Math.round((h - qS) / 2) };
-    items.logo = { x: qS + 20, y: Math.round(h * 0.16) };
-    items.wifi = { x: qS + 50, y: Math.round(h * 0.35) };
-    items.code = { x: qS + 20, y: Math.round(h * 0.78) };
-    drawPreview();
-}
-
-function makeQrCanvas(text, size, cb) {
-    var box = document.getElementById("qrHidden");
-    box.innerHTML = "";
-    new QRCode(box, { text: String(text), width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
-    setTimeout(function() {
-        var qCv = box.querySelector("canvas");
-        if (qCv) cb(qCv);
-        else { var img = box.querySelector("img"); if (img) img.onload = function() { cb(img); }; }
-    }, 30);
-}
-
-function drawWifiLogo(type, x, y) {
-    if (type === "none") return;
-    ctx.strokeStyle = "#000"; ctx.fillStyle = "#000"; ctx.lineWidth = 2.5;
-    if (type === "wave") {
-        ctx.beginPath(); ctx.arc(x + 12, y + 18, 3, 0, Math.PI * 2); ctx.fill();
+, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.arc(x + 12, y + 18, 8, -Math.PI * 0.75, -Math.PI * 0.25); ctx.stroke();
         ctx.beginPath(); ctx.arc(x + 12, y + 18, 14, -Math.PI * 0.75, -Math.PI * 0.25); ctx.stroke();
     } else if (type === "circle") {
