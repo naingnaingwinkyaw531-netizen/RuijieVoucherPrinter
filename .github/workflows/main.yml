@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Build Android APK
 
 on:
   push:
@@ -6,17 +6,265 @@ on:
   workflow_dispatch:
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Deploy to gh-pages branch
-        uses: peaceiris/actions-gh-pages@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./www
-          publish_branch: gh-pages
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Create Android Project Structure
+        run: |
+          mkdir -p app/src/main/java/com/ruijie/voucherprinter
+          mkdir -p app/src/main/assets/www
+
+      - name: Copy Web files to Assets
+        run: |
+          cp -r www/* app/src/main/assets/www/
+
+      - name: Create AndroidManifest.xml
+        run: |
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              package="com.ruijie.voucherprinter">
+              <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+              <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+              <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30"/>
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application
+                  android:label="Ruijie Voucher Printer"
+                  android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+      - name: Create BluetoothPrinterBridge.java
+        run: |
+          cat << 'EOF' > app/src/main/java/com/ruijie/voucherprinter/BluetoothPrinterBridge.java
+          package com.ruijie.voucherprinter;
+
+          import android.Manifest;
+          import android.bluetooth.BluetoothAdapter;
+          import android.bluetooth.BluetoothDevice;
+          import android.bluetooth.BluetoothSocket;
+          import android.content.Context;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+          import android.util.Base64;
+          import android.webkit.JavascriptInterface;
+          import androidx.core.content.ContextCompat;
+
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          import java.io.OutputStream;
+          import java.util.Set;
+          import java.util.UUID;
+
+          public class BluetoothPrinterBridge {
+              private final Context context;
+              private final BluetoothAdapter adapter;
+              private BluetoothSocket socket;
+              private OutputStream outputStream;
+
+              public BluetoothPrinterBridge(Context context) {
+                  this.context = context;
+                  this.adapter = BluetoothAdapter.getDefaultAdapter();
+              }
+
+              @JavascriptInterface
+              public void requestPermissions() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                      ((MainActivity) context).requestPermissions(
+                              new String[]{
+                                      Manifest.permission.BLUETOOTH_CONNECT,
+                                      Manifest.permission.BLUETOOTH_SCAN
+                              }, 101);
+                  }
+              }
+
+              private boolean hasPermission() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                      return ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+                  }
+                  return true;
+              }
+
+              @JavascriptInterface
+              public String getPairedPrinters() {
+                  JSONArray arr = new JSONArray();
+                  try {
+                      if (adapter == null || !hasPermission()) return "[]";
+                      Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                      for (BluetoothDevice d : bonded) {
+                          JSONObject obj = new JSONObject();
+                          obj.put("name", d.getName() != null ? d.getName() : "Unknown");
+                          obj.put("address", d.getAddress());
+                          arr.put(obj);
+                      }
+                  } catch (Exception e) {
+                      e.printStackTrace();
+                  }
+                  return arr.toString();
+              }
+
+              @JavascriptInterface
+              public boolean connect(String macAddress) {
+                  try {
+                      if (adapter == null || !hasPermission()) return false;
+                      adapter.cancelDiscovery();
+                      BluetoothDevice device = adapter.getRemoteDevice(macAddress);
+                      UUID sppUuid = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+                      socket = device.createRfcommSocketToServiceRecord(sppUuid);
+                      socket.connect();
+                      outputStream = socket.getOutputStream();
+                      return true;
+                  } catch (Exception e) {
+                      e.printStackTrace();
+                      return false;
+                  }
+              }
+
+              @JavascriptInterface
+              public boolean printBase64(String base64) {
+                  try {
+                      if (outputStream == null) return false;
+                      byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                      // 58mm Printer အတွက် Chunk ဖြတ်ပို့ရန်
+                      int chunkSize = 256;
+                      for (int i = 0; i < bytes.length; i += chunkSize) {
+                          int len = Math.min(chunkSize, bytes.length - i);
+                          outputStream.write(bytes, i, len);
+                          outputStream.flush();
+                          Thread.sleep(15);
+                      }
+                      return true;
+                  } catch (Exception e) {
+                      e.printStackTrace();
+                      return false;
+                  }
+              }
+
+              @JavascriptInterface
+              public void disconnect() {
+                  try {
+                      if (outputStream != null) outputStream.close();
+                      if (socket != null) socket.close();
+                  } catch (Exception e) {
+                      e.printStackTrace();
+                  }
+                  outputStream = null;
+                  socket = null;
+              }
+          }
+          EOF
+
+      - name: Create MainActivity.java
+        run: |
+          cat << 'EOF' > app/src/main/java/com/ruijie/voucherprinter/MainActivity.java
+          package com.ruijie.voucherprinter;
+
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import androidx.appcompat.app.AppCompatActivity;
+
+          public class MainActivity extends AppCompatActivity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  WebView webView = new WebView(this);
+                  setContentView(webView);
+
+                  WebSettings settings = webView.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setAllowFileAccess(true);
+
+                  webView.setWebViewClient(new WebViewClient());
+                  webView.addJavascriptInterface(new BluetoothPrinterBridge(this), "AndroidBT");
+                  webView.loadUrl("file:///android_asset/www/index.html");
+              }
+          }
+          EOF
+
+      - name: Create build.gradle
+        run: |
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.ruijie.voucherprinter'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.ruijie.voucherprinter"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+              }
+          }
+          dependencies {
+              implementation 'androidx.appcompat:appcompat:1.6.1'
+          }
+          EOF
+
+      - name: Create root build.gradle & settings.gradle
+        run: |
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.2.0' apply false
+          }
+          EOF
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "RuijieVoucherPrinter"
+          include ':app'
+          EOF
+
+      - name: Build APK
+        run: |
+          gradle wrapper --gradle-version 8.4
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuijieVoucherPrinter-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
