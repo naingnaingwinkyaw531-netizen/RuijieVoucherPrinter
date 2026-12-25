@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build APK
 
 on:
   push:
@@ -9,41 +9,254 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@v4
         with:
-          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
-      - name: Create Android Project & Write Files
+      - name: Prepare Android Project
         run: |
           mkdir -p app/src/main/java/com/ruijie/voucherprinter
           mkdir -p app/src/main/assets/www
           mkdir -p app/src/main/res/values
-
           cp -r www/* app/src/main/assets/www/
 
-          echo 'PCF4bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPG1hbmlmZXN0IHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCIKICAgIHBhY2thZ2U9ImNvbS5ydWlqaWUudm91Y2hlcnByaW50ZXIiPgogICAgPHVzZXMtcGVybWlzc2lvbiBhbmRyb2lkOm5hbWU9ImFuZHJvaWQucGVybWlzc2lvbi5CTFVFVE9PVEgiIGFuZHJvaWQ6bWF4U2RrVmVyc2lvbj0iMzAiLz4KICAgIDx1c2VzLXBlcm1pc3Npb24gYW5kcm9pZDpuYW1lPSJhbmRyb2lkLnBlcm1pc3Npb24uQkxVRVRPT1RIX0FETUlOIiBhbmRyb2lkOm1heFNka1ZlcnNpb249IjMwIi8+CiAgICA8dXNlcy1wZXJtaXNzaW9uIGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5wZXJtaXNzaW9uLkJMVUVUT09USF9DT05ORUNUIi8+CiAgICA8dXNlcy1wZXJtaXNzaW9uIGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5wZXJtaXNzaW9uLkJMVUVUT09USF9TQ0FOIi8+CiAgICA8dXNlcy1wZXJtaXNzaW9uIGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5wZXJtaXNzaW9uLkFDQ0VTU19GSU5FX0xPQ0FUSU9OIiBhbmRyb2lkOm1heFNka1ZlcnNpb249IjMwIi8+CiAgICA8dXNlcy1wZXJtaXNzaW9uIGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5wZXJtaXNzaW9uLklOVEVSTkVUIi8+CiAgICA8YXBwbGljYXRpb24KICAgICAgICBhbmRyb2lkOmxhYmVsPSJSdWlqaWUgVm91Y2hlciBQcmludGVyIgogICAgICAgIGFuZHJvaWQ6dGhlbWU9IkBzdHlsZS9UaGVtZS5BcHBDb21wYXQuTGlnaHQuTm9BY3Rpb25CYXIiPgogICAgICAgIDxhY3Rpdml0eSBhbmRyb2lkOm5hbWU9Ii5NYWluQWN0aXZpdHkiIGFuZHJvaWQ6ZXhwb3J0ZWQ9InRydWUiPgogICAgICAgICAgICA8aW50ZW50LWZpbHRlcj4KICAgICAgICAgICAgICAgIDxhY3Rpb24gYW5kcm9pZDpuYW1lPSJhbmRyb2lkLmludGVudC5hY3Rpb24uTUFJTiIvPgogICAgICAgICAgICAgICAgPGNhdGVnb3J5IGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5pbnRlbnQuY2F0ZWdvcnkuTEFVTkNIRVIiLz4KICAgICAgICAgICAgPC9pbnRlbnQtZmlsdGVyPgogICAgICAgIDwvYWN0aXZpdHk+CiAgICA8L2FwcGxpY2F0aW9uPgo8L21hbmlmZXN0Pg==' | base64 -d > app/src/main/AndroidManifest.xml
+      - name: Write AndroidManifest.xml
+        run: |
+          cat > app/src/main/AndroidManifest.xml << 'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              package="com.ruijie.voucherprinter">
+              <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+              <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+              <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30"/>
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application
+                  android:label="Ruijie Voucher Printer"
+                  android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          XML
 
-          echo 'cGFja2FnZSBjb20ucnVpamllLnZvdWNoZXJwcmludGVyOwoKaW1wb3J0IGFuZHJvaWQuTWFuaWZlc3Q7CmltcG9ydCBhbmRyb2lkLmJsdWV0b290aC5CbHVldG9vdGhBZGFwdGVyOwppbXBvcnQgYW5kcm9pZC5ibHVldG9vdGguQmx1ZXRvb3RoRGV2aWNlOwppbXBvcnQgYW5kcm9pZC5ibHVldG9vdGguQmx1ZXRvb3RoU29ja2V0OwppbXBvcnQgYW5kcm9pZC5jb250ZW50LkNvbnRleHQ7CmltcG9ydCBhbmRyb2lkLmNvbnRlbnQucG0uUGFja2FnZU1hbmFnZXI7CmltcG9ydCBhbmRyb2lkLm9zLkJ1aWxkOwppbXBvcnQgYW5kcm9pZC51dGlsLkJhc2U2NDsKaW1wb3J0IGFuZHJvaWQud2Viay5KYXZhc2NyaXB0SW50ZXJmYWNlOwppbXBvcnQgYW5kcm9pZHgucmVzb3VyY2VzLkNvbnRleHRDb21wYXQ7CgppbXBvcnQgb3JnLmpzb24uSlNPTkFycmF5OwppbXBvcnQgb3JnLmpzb24uSlNPTk9iamVjdDsKCmltcG9ydCBqYXZhLmlvLk91dHB1dFN0cmVhbTsKaW1wb3J0IGphdmEudXRpbC5TZXQ7CmltcG9ydCBqYXZhLnV0aWwuVVVJRTsKCnB1YmxpYyBjbGFzcyBCbHVldG9vdGhQcmludGVyQnJpZGdlIHsKICAgIHByaXZhdGUgZmluYWwgQ29udGV4dCBjb250ZXh0OwogICAgcHJpdmF0ZSBmaW5hbCBCbHVldG9vdGhBZGFwdGVyIGFkYXB0ZXI7CiAgICBwcml2YXRlIEJsdWV0b290aFNvY2tldCBzb2NrZXQ7CiAgICBwcml2YXRlIE91dHB1dFN0cmVhbSBvdXRwdXRTdHJlYW07CgogICAgcHVibGljIEJsdWV0b290aFByaW50ZXJCcmlkZ2UoQ29udGV4dCBjb250ZXh0KSB7CiAgICAgICAgdGhpcy5jb250ZXh0ID0gY29udGV4dDsKICAgICAgICB0aGlzLmFkYXB0ZXIgPSBCbHVldG9vdGhBZGFwdGVyLmdldERlZmF1bHRBZGFwdGVyKCk7CiAgICB9CgogICAgQEphdmFzY3JpcHRJbnRlcmZhY2UKICAgIHB1YmxpYyB2b2lkIHJlcXVlc3RQZXJtaXNzaW9ucygpIHsKICAgICAgICBpZiAoQnVpbGQuVkVSU0lPTi5TREtfSU5UID49IEJ1aWxkLlZFUlNJT05fQ09ERVMuUykgewogICAgICAgICAgICAoKE1haW5BY3Rpdml0eSkgY29udGV4dCkucmVxdWVzdFBlcm1pc3Npb25zKAogICAgICAgICAgICAgICAgICAgIG5ldyBTdHJpbmdbXXsKICAgICAgICAgICAgICAgICAgICAgICAgICAgIE1hbmlmZXN0LnBlcm1pc3Npb24uQkxVRVRPT1RIX0NPTk5FQ1QsCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBNYW5pZmVzdC5wZXJtaXNzaW9uLkJMVUVUT09USF9TQ0FOCiAgICAgICAgICAgICAgICAgICAgfSwgMTAxKTsKICAgICAgICB9CiAgICB9CgogICAgcHJpdmF0ZSBib29sZWFuIGhhc1Blcm1pc3Npb24oKSB7CiAgICAgICAgaWYgKEJ1aWxkLlZFUlNJT04uU0RLX0lOVCA+PSBCdWlsZC5WRVJTSU9OX0NPREVTLlMpIHsKICAgICAgICAgICAgcmV0dXJuIENvbnRleHRDb21wYXQuY2hlY2tTZWxZUGVybWlzc2lvbihjb250ZXh0LCBNYW5pZmVzdC5wZXJtaXNzaW9uLkJMVUVUT09USF9DT05ORUNUKSA9PSBQYWNrYWdlTWFuYWdlci5QRVJNSVNTSU9OX0dSQU5URUQ7CiAgICAgICAgfQogICAgICAgIHJldHVybiB0cnVlOwogICAgfQoKICAgIEBKYXZhc2NyaXB0SW50ZXJmYWNlCiAgICBwdWJsaWMgU3RyaW5nIGdldFBhaXJlZFByaW50ZXJzKCkgewogICAgICAgIEpTT05BcnJheSBhcnIgPSBuZXcgSlNPTkFycmF5KCk7CiAgICAgICAgdHJ5IHsKICAgICAgICAgICAgaWYgKGFkYXB0ZXIgPT0gbnVsbCB8fCAhaGFzUGVybWlzc2lvbigpKSByZXR1cm4gIltdIjsKICAgICAgICAgICAgU2V0PEJsdWV0b290aERldmljZT4gYm9uZGVkID0gYWRhcHRlci5nZXRCb25kZWREZXZpY2VzKCk7CiAgICAgICAgICAgIGZvciAoQmx1ZXRvb3RoRGV2aWNlIGQgOiBib25kZWQpIHsKICAgICAgICAgICAgICAgIEpTT05PYmplY3Qgb2JqID0gbmV3IEpTT05PYmplY3QoKTsKICAgICAgICAgICAgICAgIG9iai5wdXQoIm5hbWUiLCBkLmdldE5hbWUoKSAhPSBudWxsID8gZC5nZXROYW1lKCkgOiAiVW5rbm93biIpOwogICAgICAgICAgICAgICAgb2JqLnB1dCgiYWRkcmVzcyIsIGQuZ2V0QWRkcmVzcygpKTsKICAgICAgICAgICAgICAgIGFyci5wdXQob2JqKTsKICAgICAgICAgICAgfQogICAgICAgIH0gY2F0Y2ggKEV4Y2VwdGlvbiBlKSB7CiAgICAgICAgICAgIGUucHJpbnRTdGFja1RyYWNlKCk7CiAgICAgICAgfQogICAgICAgIHJldHVybiBhcnIudG9TdHJpbmcoKTsKICAgIH0KCiAgICBASmF2YXNjcmlwdEludGVyZmFjZQogICAgcHVibGljIGJvb2xlYW4gY29ubmVjdChTdHJpbmcgbWFjQWRkcmVzcykgewogICAgICAgIHRyeSB7CiAgICAgICAgICAgIGlmIChhZGFwdGVyID09IG51bGwgfHwgIWhhc1Blcm1pc3Npb24oKSkgcmV0dXJuIGZhbHNlOwogICAgICAgICAgICBhZGFwdGVyLmNhbmNlbERpc2NvdmVyeSgpOwogICAgICAgICAgICBCbHVldG9vdGhEZXZpY2UgZGV2aWNlID0gYWRhcHRlci5nZXRSZW1vdGVEZXZpY2UobWFjQWRkcmVzcyk7CiAgICAgICAgICAgIFVVSUQgc3BwVXVpZCA9IFVVSUQuZnJvbVN0cmluZygiMDAwMDExMDEtMDAwMC0xMDAwLTgwMDAtMDA4MDVGOUIzNEZCIik7CiAgICAgICAgICAgIHNvY2tldCA9IGRldmljZS5jcmVhdGVSZmNvbW1Tb2NrZXRUb1NlcnZpY2VSZWNvcmQoc3BwVXVpZCk7CiAgICAgICAgICAgIHNvY2tldC5jb25uZWN0KCk7CiAgICAgICAgICAgIG91dHB1dFN0cmVhbSA9IHNvY2tldC5nZXRPdXRwdXRTdHJlYW0oKTsKICAgICAgICAgICAgcmV0dXJuIHRydWU7CiAgICAgICAgfSBjYXRjaCAoRXhjZXB0aW9uIGUpIHsKICAgICAgICAgICAgZS5wcmludFN0YWNrVHJhY2UoKTsKICAgICAgICAgICAgcmV0dXJuIGZhbHNlOwogICAgICAgIH0KICAgIH0KCiAgICBASmF2YXNjcmlwdEludGVyZmFjZQogICAgcHVibGljIGJvb2xlYW4gcHJpbnRCYXNlNjQoU3RyaW5nIGJhc2U2NCkgewogICAgICAgIHRyeSB7CiAgICAgICAgICAgIGlmIChvdXRwdXRTdHJlYW0gPT0gbnVsbCkgcmV0dXJuIGZhbHNlOwogICAgICAgICAgICBieXRlW10gYnl0ZXMgPSBCYXNlNjQuZGVjb2RlKGJhc2U2NCwgQmFzZTY0LkRFRkFVTFQpOwogICAgICAgICAgICBpbnQgY2h1bmtTaXplID0gMjU2OwogICAgICAgICAgICBmb3IgKGludCBpID0gMDsgaSA8IGJ5dGVzLmxlbmd0aDsgaSArPSBjaHVua1NpemUpIHsKICAgICAgICAgICAgICAgIGludCBsZW4gPSBNYXRoLm1pbihjaHVua1NpemUsIGJ5dGVzLmxlbmd0aCAtIGkpOwogICAgICAgICAgICAgICAgb3V0cHV0U3RyZWFtLndyaXRlKGJ5dGVzLCBpLCBsZW4pOwogICAgICAgICAgICAgICAgb3V0cHV0U3RyZWFtLmZsdXNoKCk7CiAgICAgICAgICAgICAgICBUaHJlYWQuc2xlZXAoMTUpOwogICAgICAgICAgICB9CiAgICAgICAgICAgIHJldHVybiB0cnVlOwogICAgICAgIH0gY2F0Y2ggKEV4Y2VwdGlvbiBlKSB7CiAgICAgICAgICAgIGUucHJpbnRTdGFja1RyYWNlKCk7CiAgICAgICAgICAgIHJldHVybiBmYWxzZTsKICAgICAgICB9CiAgICB9CgogICAgQEphdmFzY3JpcHRJbnRlcmZhY2UKICAgIHB1YmxpYyB2b2lkIGRpc2Nvbm5lY3QoKSB7CiAgICAgICAgdHJ5IHsKICAgICAgICAgICAgaWYgKG91dHB1dFN0cmVhbSAhPSBudWxsKSBvdXRwdXRTdHJlYW0uY2xvc2UoKTsKICAgICAgICAgICAgaWYgKHNvY2tldCAhPSBudWxsKSBzb2NrZXQuY2xvc2UoKTsKICAgICAgICB9IGNhdGNoIChFeGNlcHRpb24gZSkgewogICAgICAgICAgICBlLnByaW50U3RhY2tUcmFjZSgpOwogICAgICAgIH0KICAgICAgICBvdXRwdXRTdHJlYW0gPSBudWxsOwogICAgICAgIHNvY2tldCA9IG51bGw7CiAgICB9Cn0=' | base64 -d > app/src/main/java/com/ruijie/voucherprinter/BluetoothPrinterBridge.java
+      - name: Write BluetoothPrinterBridge.java
+        run: |
+          cat > app/src/main/java/com/ruijie/voucherprinter/BluetoothPrinterBridge.java << 'JAVA'
+          package com.ruijie.voucherprinter;
 
-          echo 'cGFja2FnZSBjb20ucnVpamllLnZvdWNoZXJwcmludGVyOwoKaW1wb3J0IGFuZHJvaWQub3MuQnVuZGxlOwppbXBvcnQgYW5kcm9pZC53ZWJrLlNldHRpbmdzOwppbXBvcnQgYW5kcm9pZC53ZWIuV2ViVmlldzsKaW1wb3J0IGFuZHJvaWQud2Viay5XZWJDaHJvbWVDbGllbnQ7CmltcG9ydCBhbmRyb2lkLndlYmtpdC5XZWJWaWV3Q2xpZW50OwppbXBvcnQgYW5kcm9pZHguc3dhcHBlci5hcHBDb21wYXQuQXBwQ29tcGF0QWN0aXZpdHk7CgpwdWJsaWMgY2xhc3MgTWFpbkFjdGl2aXR5IGV4dGVuZHMgQXBwQ29tcGF0QWN0aXZpdHkgewogICAgQE92ZXJyaWRlCiAgICBwcm90ZWN0ZWQgdm9pZCBvbkNyZWF0ZShCdW5kbGUgc2F2ZWRJbnN0YW5jZVN0YXRlKSB7CiAgICAgICAgc3VwZXIub25DcmVhdGUoc2F2ZWRJbnN0YW5jZVN0YXRlKTsKICAgICAgICBXZWJWaWV3IHdlYlZpZXcgPSBuZXcgV2ViVmlldyh0aGlzKTsKICAgICAgICBzZXRDb250ZW50Vmlldyh3ZWJWaWV3KTsKCiAgICAgICAgV2ViU2V0dGluZ3Mgc2V0dGluZ3MgPSB3ZWJWaWV3LmdldFNldHRpbmdzKCk7CiAgICAgICAgc2V0dGluZ3Muc2V0SmF2YVNjcmlwdEVuYWJsZWQodHJ1ZSk7CiAgICAgICAgc2V0dGluZ3Muc2V0RG9tU3RvcmFnZUVuYWJsZWQodHJ1ZSk7CiAgICAgICAgc2V0dGluZ3Muc2V0QWxsb3dGaWxlQWNjZXNzKHRydWUpOwoKICAgICAgICB3ZWJWaWV3LnNldFdlYlZpZXdDbGllbnQobmV3IFdlYlZpZXdDbGllbnQoKSk7CiAgICAgICAgd2ViVmlldy5zZXRXZWJDaHJvbWVDbGllbnQobmV3IFdlYkNocm9tZUNsaWVudCgpKTsKICAgICAgICB3ZWJWaWV3LmFkZEphdmFzY3JpcHRJbnRlcmZhY2UobmV3IEJsdWV0b290aFByaW50ZXJCcmlkZ2UodGhpcyksICJBbmRyb2lkQlQiKTsKICAgICAgICB3ZWJWaWV3LmxvYWRVcmwoImZpbGU6Ly9hbmRyb2lkX2Fzc2V0L3d3dy9pbmRleC5odG1sIik7CiAgICB9Cn0=' | base64 -d > app/src/main/java/com/ruijie/voucherprinter/MainActivity.java
+          import android.Manifest;
+          import android.bluetooth.BluetoothAdapter;
+          import android.bluetooth.BluetoothDevice;
+          import android.bluetooth.BluetoothSocket;
+          import android.content.Context;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+          import android.util.Base64;
+          import android.webkit.JavascriptInterface;
+          import androidx.core.content.ContextCompat;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          import java.io.OutputStream;
+          import java.util.Set;
+          import java.util.UUID;
 
-          echo 'PHJlc291cmNlcz4KICAgIDxzdHlsZSBuYW1lPSJUaGVtZS5BcHBDb21wYXQuTGlnaHQuTm9BY3Rpb25CYXIiIHBhcmVudD0iVGhlbWUuQXBwQ29tcGF0LkxpZ2h0Lk5vQWN0aW9uQmFyIi8+CjwvcmVzb3VyY2VzPg==' | base64 -d > app/src/main/res/values/styles.xml
+          public class BluetoothPrinterBridge {
+              private final Context context;
+              private final BluetoothAdapter adapter;
+              private BluetoothSocket socket;
+              private OutputStream outputStream;
 
-          echo 'cGx1Z2lucyB7CiAgICBpZCAnY29tLmFuZHJvaWQuYXBwbGljYXRpb24nCn0KYW5kcm9pZCB7CiAgICBuYW1lc3BhY2UgJ2NvbS5ydWlqaWUudm91Y2hlcnByaW50ZXInCiAgICBjb21waWxlU2RrIDM0CiAgICBkZWZhdWx0Q29uZmlnIHsKICAgICAgICBhcHBsaWNhdGlvbklkICJjb20ucnVpamllLnZvdWNoZXJwcmludGVyIgogICAgICAgIG1pbk1zayAyNAogICAgICAgIHRhcmdldFNkayAzNAogICAgICAgIHZlcnNpb25Db2RlIDEKICAgICAgICB2ZXJzaW9uTmFtZSAiMS4wIgogICAgfQogICAgYnVpbGRUeXBlcyB7CiAgICAgICAgcmVsZWFzZSB7CiAgICAgICAgICAgIG1pbmlmeUVuYWJsZWQgZmFsc2UKICAgICAgICB9CiAgICB9Cn0KZGVwZW5kZW5jaWVzIHsKICAgIGltcGxlbWVudGF0aW9uICdhbmRyb2lkeC5hcHBjb21wYXQ6YXBwY29tcGF0OjEuNi4xJwogICAgaW1wbGVtZW50YXRpb24gJ29yZy5qc29uOmpzb246MjAyMzEwMDUwJwp9' | base64 -d > app/build.gradle
+              public BluetoothPrinterBridge(Context context) {
+                  this.context = context;
+                  this.adapter = BluetoothAdapter.getDefaultAdapter();
+              }
 
-          echo 'cGx1Z2lucyB7CiAgICBpZCAnY29tLmFuZHJvaWQuYXBwbGljYXRpb24nIHZlcnNpb24gJzguMi4wJyBhcHBseSBmYWxzZQp9Cg==' | base64 -d > build.gradle
+              @JavascriptInterface
+              public void requestPermissions() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                      ((MainActivity) context).requestPermissions(
+                          new String[]{
+                              Manifest.permission.BLUETOOTH_CONNECT,
+                              Manifest.permission.BLUETOOTH_SCAN
+                          }, 101);
+                  }
+              }
 
-          echo 'cGx1Z2luTWFuYWdlbWVudCB7CiAgICByZXBvc2l0b3JpZXMgewogICAgICAgIGdvb2dsZSgpCiAgICAgICAgbWF2ZW5DZW50cmFsKCkKICAgICAgICBncmFkbGVQbHVnaW5Qb3J0YWwoKQogICAgfQp9CmRlcGVuZGVuY3lSZXNvbHV0aW9uTWFuYWdlbWVudCB7CiAgICByZXBvc2l0b3JpZXNNb2RlLnNldChSZXBvc2l0b3JpZXNNb2RlLkZBSUxfT05fUFJPSkVDVF9SRVBPUykKICAgIHJlcG9zaXRvcmllcyB7CiAgICAgICAgZ29vZ2xlKCkKICAgICAgICBtYXZlbkNlbnRyYWwoKQogICAgfQp9CnJvb3RQcm9qZWN0Lm5hbWUgPSAiUnVpamllVm91Y2hlclByaW50ZXIiCmluY2x1ZGUgJzphcHAnCg==' | base64 -d > settings.gradle
+              private boolean hasPermission() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                      return ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+                  }
+                  return true;
+              }
+
+              @JavascriptInterface
+              public String getPairedPrinters() {
+                  JSONArray arr = new JSONArray();
+                  try {
+                      if (adapter == null || !hasPermission()) return "[]";
+                      Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                      for (BluetoothDevice d : bonded) {
+                          JSONObject obj = new JSONObject();
+                          obj.put("name", d.getName() != null ? d.getName() : "Unknown");
+                          obj.put("address", d.getAddress());
+                          arr.put(obj);
+                      }
+                  } catch (Exception e) { e.printStackTrace(); }
+                  return arr.toString();
+              }
+
+              @JavascriptInterface
+              public boolean connect(String macAddress) {
+                  try {
+                      if (adapter == null || !hasPermission()) return false;
+                      adapter.cancelDiscovery();
+                      BluetoothDevice device = adapter.getRemoteDevice(macAddress);
+                      UUID sppUuid = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+                      socket = device.createRfcommSocketToServiceRecord(sppUuid);
+                      socket.connect();
+                      outputStream = socket.getOutputStream();
+                      return true;
+                  } catch (Exception e) { e.printStackTrace(); return false; }
+              }
+
+              @JavascriptInterface
+              public boolean printBase64(String base64) {
+                  try {
+                      if (outputStream == null) return false;
+                      byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                      int chunkSize = 256;
+                      for (int i = 0; i < bytes.length; i += chunkSize) {
+                          int len = Math.min(chunkSize, bytes.length - i);
+                          outputStream.write(bytes, i, len);
+                          outputStream.flush();
+                          Thread.sleep(15);
+                      }
+                      return true;
+                  } catch (Exception e) { e.printStackTrace(); return false; }
+              }
+
+              @JavascriptInterface
+              public void disconnect() {
+                  try {
+                      if (outputStream != null) outputStream.close();
+                      if (socket != null) socket.close();
+                  } catch (Exception e) { e.printStackTrace(); }
+                  outputStream = null;
+                  socket = null;
+              }
+          }
+          JAVA
+
+      - name: Write MainActivity.java
+        run: |
+          cat > app/src/main/java/com/ruijie/voucherprinter/MainActivity.java << 'JAVA'
+          package com.ruijie.voucherprinter;
+
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebViewClient;
+          import androidx.appcompat.app.AppCompatActivity;
+
+          public class MainActivity extends AppCompatActivity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  WebView webView = new WebView(this);
+                  setContentView(webView);
+                  WebSettings settings = webView.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setAllowFileAccess(true);
+                  webView.setWebViewClient(new WebViewClient());
+                  webView.setWebChromeClient(new WebChromeClient());
+                  webView.addJavascriptInterface(new BluetoothPrinterBridge(this), "AndroidBT");
+                  webView.loadUrl("file:///android_asset/www/index.html");
+              }
+          }
+          JAVA
+
+      - name: Write res and gradle files
+        run: |
+          cat > app/src/main/res/values/styles.xml << 'XML'
+          <resources>
+              <style name="Theme.AppCompat.Light.NoActionBar" parent="Theme.AppCompat.Light.NoActionBar"/>
+          </resources>
+          XML
+
+          cat > app/build.gradle << 'GRADLE'
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.ruijie.voucherprinter'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.ruijie.voucherprinter"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+              buildTypes {
+                  release { minifyEnabled false }
+              }
+          }
+          dependencies {
+              implementation 'androidx.appcompat:appcompat:1.6.1'
+              implementation 'org.json:json:202310050'
+          }
+          GRADLE
+
+          cat > build.gradle << 'GRADLE'
+          plugins {
+              id 'com.android.application' version '8.2.0' apply false
+          }
+          GRADLE
+
+          cat > settings.gradle << 'GRADLE'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "RuijieVoucherPrinter"
+          include ':app'
+          GRADLE
+
+      - name: Build APK
+        run: |
+          gradle wrapper --gradle-version 8.4
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuijieVoucherPrinter-APK
+          path: app/build/outputs/apk/debug/app-debug.apkSgpCiAgICAgICAgbWF2ZW5DZW50cmFsKCkKICAgICAgICBncmFkbGVQbHVnaW5Qb3J0YWwoKQogICAgfQp9CmRlcGVuZGVuY3lSZXNvbHV0aW9uTWFuYWdlbWVudCB7CiAgICByZXBvc2l0b3JpZXNNb2RlLnNldChSZXBvc2l0b3JpZXNNb2RlLkZBSUxfT05fUFJPSkVDVF9SRVBPUykKICAgIHJlcG9zaXRvcmllcyB7CiAgICAgICAgZ29vZ2xlKCkKICAgICAgICBtYXZlbkNlbnRyYWwoKQogICAgfQp9CnJvb3RQcm9qZWN0Lm5hbWUgPSAiUnVpamllVm91Y2hlclByaW50ZXIiCmluY2x1ZGUgJzphcHAnCg==' | base64 -d > settings.gradle
 
       - name: Build APK
         run: |
