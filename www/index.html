@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bluetooth 58mm Printer</title>
 <script src="cordova.js"></script>
-<script src="https://cloudflare.com"></script>
 <style>
 body{background:#0b132b;color:#fff;font-family:sans-serif;padding:12px;margin:0}
 .card{background:#1c2541;border-radius:12px;padding:14px;margin-bottom:14px;border:1px solid #3a506b}
@@ -69,7 +68,7 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
 </div>
 
 <div class="row">
-<div class="col"><label>Voucher Code (QR):</label><input type="text" id="code" value="533000" oninput="drawPreview()"></div>
+<div class="col"><label>Voucher Code (QR):</label><input type="text" id="code" value="258654" oninput="drawPreview()"></div>
 <div class="col"><label>QR အရွယ်အစား:</label><input type="number" id="qrSize" value="64" min="32" max="140" oninput="drawPreview()"></div>
 </div>
 
@@ -79,7 +78,6 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
 <button type="button" class="btn-green" onclick="doPrint()">🖨️ PRINT လုပ်မည်</button>
 </div>
 
-<div id="qrHidden" style="display:none"></div>
 <script src="script.js"></script>
 </body>
 </html>
