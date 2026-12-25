@@ -42,24 +42,12 @@ function drawQr(txt, x, y, s) {
         ctx.fillRect(ox + 6*cell, oy + i*cell, cell, cell);
     }
     var hash = 0;
-    for (var i = 0; i < str.length; i++) hash = ((hash << 5) - hash) + str.charCodeAt(i);
+    for (var j = 0; j < str.length; j++) hash = ((hash << 5) - hash) + str.charCodeAt(j);
     for (var r = 0; r < n; r++) {
         for (var c = 0; c < n; c++) {
             if ((r < 8 && c < 8) || (r < 8 && c > 12) || (r > 12 && c < 8) || r === 6 || c === 6) continue;
             var v = Math.abs(Math.sin(hash + r * 31 + c * 17));
             if (v > 0.55) ctx.fillRect(ox + c*cell, oy + r*cell, cell, cell);
-        }
-    }
-}
-
-    box(0,0); box(0,14); box(14,0);
-    var hash = 0;
-    for (var i = 0; i < str.length; i++) hash = ((hash << 5) - hash) + str.charCodeAt(i);
-    for (var r = 0; r < n; r++) {
-        for (var c = 0; c < n; c++) {
-            if ((r < 8 && c < 8) || (r < 8 && c > 12) || (r > 12 && c < 8)) continue;
-            var v = Math.abs(Math.sin(hash + r * 31 + c * 17));
-            if (v > 0.48) ctx.fillRect(Math.round(x + c*cell), Math.round(y + r*cell), Math.ceil(cell), Math.ceil(cell));
         }
     }
 }
@@ -138,4 +126,3 @@ function toRaster() {
 }
 
 rst();
-
