@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Android APK with Cordova
 
 on:
   push:
@@ -8,52 +8,54 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          distribution: temurin
+          node-version: '20'
+
+      - name: Setup Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
           java-version: '17'
 
-      - uses: android-actions/setup-android@v4
+      - name: Create Cordova Project and Copy www Files
+        run: |
+          npm install -g cordova
+          cordova create app_build com.ruijie.voucherprinter RuijieVoucherPrinter
+          cd app_build
+          rm -rf www/*
+          cp -rf ../www/* www/
+          cordova platform add android
+          cordova plugin add cordova-plugin-bluetooth-serial
+          cordova plugin add cordova-plugin-android-permissions
+
+      - name: Add Android 12+ Bluetooth Permissions
+        run: |
+          MANIFEST="app_build/platforms/android/app/src/main/AndroidManifest.xml"
+          sed -i '/<application/i \
+          <uses-permission android:name="android.permission.BLUETOOTH" />\
+          <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />\
+          <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\
+          <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />\
+          <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />' $MANIFEST
+
+      - name: Build Debug APK
+        run: |
+          cd app_build
+          cordova build android
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
-          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+          name: RuijieVoucherPrinter-Cordova-APK
+          path: app_build/platforms/android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Setup Project
-        run: |
-          mkdir -p app/src/main/java/com/ruijie/voucherprinter
-          mkdir -p app/src/main/assets/www
-          mkdir -p app/src/main/res/values
-          cp -r www/* app/src/main/assets/www/
-
-      - name: Write Manifest
-        run: |
-          echo 'PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPG1hbmlmZXN0IHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+CiAgICA8dXNlcy1wZXJtaXNzaW9uIGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5wZXJtaXNzaW9uLkJMVUVUT09USCIgYW5kcm9pZDptYXhTZGtWZXJzaW9uPSIzMCIvPgogICAgPHVzZXMtcGVybWlzc2lvbiBhbmRyb2lkOm5hbWU9ImFuZHJvaWQucGVybWlzc2lvbi5CTFVFVE9PVEhfQURNSU4iIGFuZHJvaWQ6bWF4U2RrVmVyc2lvbj0iMzAiLz4KICAgIDx1c2VzLXBlcm1pc3Npb24gYW5kcm9pZDpuYW1lPSJhbmRyb2lkLnBlcm1pc3Npb24uQkxVRVRPT1RIX0NPTk5FQ1QiLz4KICAgIDx1c2VzLXBlcm1pc3Npb24gYW5kcm9pZDpuYW1lPSJhbmRyb2lkLnBlcm1pc3Npb24uQkxVRVRPT1RIX1NDQU4iLz4KICAgIDx1c2VzLXBlcm1pc3Npb24gYW5kcm9pZDpuYW1lPSJhbmRyb2lkLnBlcm1pc3Npb24uQUNDRVNTX0ZJTkVfTE9DQVRJT04iIGFuZHJvaWQ6bWF4U2RrVmVyc2lvbj0iMzAiLz4KICAgIDx1c2VzLXBlcm1pc3Npb24gYW5kcm9pZDpuYW1lPSJhbmRyb2lkLnBlcm1pc3Npb24uSU5URVJORVQiLz4KICAgIDxhcHBsaWNhdGlvbiBhbmRyb2lkOmxhYmVsPSJSdWlqaWUgVm91Y2hlciBQcmludGVyIgogICAgICAgIGFuZHJvaWQ6dGhlbWU9IkBhbmRyb2lkOnN0eWxlL1RoZW1lLk1hdGVyaWFsLkxpZ2h0Lk5vQWN0aW9uQmFyIj4KICAgICAgICA8YWN0aXZpdHkgYW5kcm9pZDpuYW1lPSIuTWFpbkFjdGl2aXR5IiBhbmRyb2lkOmV4cG9ydGVkPSJ0cnVlIj4KICAgICAgICAgICAgPGludGVudC1maWx0ZXI+CiAgICAgICAgICAgICAgICA8YWN0aW9uIGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5pbnRlbnQuYWN0aW9uLk1BSU4iLz4KICAgICAgICAgICAgICAgIDxjYXRlZ29yeSBhbmRyb2lkOm5hbWU9ImFuZHJvaWQuaW50ZW50LmNhdGVnb3J5LkxBVU5DSEVSIi8+CiAgICAgICAgICAgIDwvaW50ZW50LWZpbHRlcj4KICAgICAgICA8L2FjdGl2aXR5PgogICAgPC9hcHBsaWNhdGlvbj4KPC9tYW5pZmVzdD4=' | base64 -d > app/src/main/AndroidManifest.xml
-
-      - name: Write Bridge Java
-        run: |
-          echo 'cGFja2FnZSBjb20ucnVpamllLnZvdWNoZXJwcmludGVyOwoKaW1wb3J0IGFuZHJvaWQuTWFuaWZlc3Q7CmltcG9ydCBhbmRyb2lkLmJsdWV0b290aC5CbHVldG9vdGhBZGFwdGVyOwppbXBvcnQgYW5kcm9pZC5ibHVldG9vdGguQmx1ZXRvb3RoRGV2aWNlOwppbXBvcnQgYW5kcm9pZC5ibHVldG9vdGguQmx1ZXRvb3RoU29ja2V0OwppbXBvcnQgYW5kcm9pZC5jb250ZW50LkNvbnRleHQ7CmltcG9ydCBhbmRyb2lkLmNvbnRlbnQucG0uUGFja2FnZU1hbmFnZXI7CmltcG9ydCBhbmRyb2lkLm9zLkJ1aWxkOwppbXBvcnQgYW5kcm9pZC51dGlsLkJhc2U2NDsKaW1wb3J0IGFuZHJvaWQud2Viay5KYXZhc2NyaXB0SW50ZXJmYWNlOwppbXBvcnQgYW5kcm9pZHgucmVzb3VyY2VzLkNvbnRleHRDb21wYXQ7CmltcG9ydCBvcmcuanNvbi5KU09OQXJyYXk7CmltcG9ydCBvcmcuanNvbi5KU09OT2JqZWN0OwppbXBvcnQgamF2YS5pby5PdXRwdXRTdHJlYW07CmltcG9ydCBqYXZhLnV0aWwuU2V0OwppbXBvcnQgamF2YS51dGlsLlVVSUQ7CgpwdWJsaWMgY2xhc3MgQmx1ZXRvb3RoUHJpbnRlckJyaWRnZSB7CiAgICBwcml2YXRlIGZpbmFsIENvbnRleHQgY29udGV4dDsKICAgIHByaXZhdGUgZmluYWwgQmx1ZXRvb3RoQWRhcHRlciBhZGFwdGVyOwogICAgcHJpdmF0ZSBCbHVldG9vdGhTb2NrZXQgc29ja2V0OwogICAgcHJpdmF0ZSBPdXRwdXRTdHJlYW0gb3V0cHV0U3RyZWFtOwoKICAgIHB1YmxpYyBCbHVldG9vdGhQcmludGVyQnJpZGdlKENvbnRleHQgY29udGV4dCkgewogICAgICAgIHRoaXMuY29udGV4dCA9IGNvbnRleHQ7CiAgICAgICAgdGhpcy5hZGFwdGVyID0gQmx1ZXRvb3RoQWRhcHRlci5nZXREZWZhdWx0QWRhcHRlcigpOwogICAgfQoKICAgIEBKYXZhc2NyaXB0SW50ZXJmYWNlCiAgICBwdWJsaWMgdm9pZCByZXF1ZXN0UGVybWlzc2lvbnMoKSB7CiAgICAgICAgaWYgKEJ1aWxkLlZFUlNJT04uU0RLX0lOVCA+PSBCdWlsZC5WRVJTSU9OX0NPREVTLlMpIHsKICAgICAgICAgICAgKE1haW5BY3Rpdml0eSkgY29udGV4dCkucmVxdWVzdFBlcm1pc3Npb25zKG5ldyBTdHJpbmdbXXtNYW5pZmVzdC5wZXJtaXNzaW9uLkJMVUVUT09USF9DT05ORUNULCBNYW5pZmVzdC5wZXJtaXNzaW9uLkJMVUVUT09USF9TQ0FOfSwgMTAxKTsKICAgICAgICB9CiAgICB9CgogICAgcHJpdmF0ZSBib29sZWFuIGhhc1Blcm1pc3Npb24oKSB7CiAgICAgICAgaWYgKEJ1aWxkLlZFUlNJT04uU0RLX0lOVCA+PSBCdWlsZC5WRVJTSU9OX0NPREVTLlMpIHsKICAgICAgICAgICAgcmV0dXJuIENvbnRleHRDb21wYXQuY2hlY2tTZWxZUGVybWlzc2lvbihjb250ZXh0LCBNYW5pZmVzdC5wZXJtaXNzaW9uLkJMVUVUT09USF9DT05ORUNUKSA9PSBQYWNrYWdlTWFuYWdlci5QRVJNSVNTSU9OX0dSQU5URUQ7CiAgICAgICAgfQogICAgICAgIHJldHVybiB0cnVlOwogICAgfQoKICAgIEBKYXZhc2NyaXB0SW50ZXJmYWNlCiAgICBwdWJsaWMgU3RyaW5nIGdldFBhaXJlZFByaW50ZXJzKCkgewogICAgICAgIEpTT05BcnJheSBhcnIgPSBuZXcgSlNPTkFycmF5KCk7CiAgICAgICAgdHJ5IHsKICAgICAgICAgICAgaWYgKGFkYXB0ZXIgPT0gbnVsbCB8fCAhaGFzUGVybWlzc2lvbigpKSByZXR1cm4gIltdIjsKICAgICAgICAgICAgU2V0PEJsdWV0b290aERldmljZT4gYm9uZGVkID0gYWRhcHRlci5nZXRCb25kZWREZXZpY2VzKCk7CiAgICAgICAgICAgIGZvciAoQmx1ZXRvb3RoRGV2aWNlIGQgOiBib25kZWQpIHsKICAgICAgICAgICAgICAgIEpTT05PYmplY3Qgb2JqID0gbmV3IEpTT05PYmplY3QoKTsKICAgICAgICAgICAgICAgIG9iai5wdXQoIm5hbWUiLCBkLmdldE5hbWUoKSAhPSBudWxsID8gZC5nZXROYW1lKCkgOiAiVW5rbm93biIpOwogICAgICAgICAgICAgICAgb2JqLnB1dCgiYWRkcmVzcyIsIGQuZ2V0QWRkcmVzcygpKTsKICAgICAgICAgICAgICAgIGFyci5wdXQob2JqKTsKICAgICAgICAgICAgfQogICAgICAgIH0gY2F0Y2ggKEV4Y2VwdGlvbiBlKSB7IGUucHJpbnRTdGFja1RyYWNlKCk7IH0KICAgICAgICByZXR1cm4gYXJyLnRvU3RyaW5nKCk7CiAgICB9CgogICAgQEphdmFzY3JpcHRJbnRlcmZhY2UKICAgIHB1YmxpYyBib29sZWFuIGNvbm5lY3QoU3RyaW5nIG1hY0FkZHJlc3MpIHsKICAgICAgICB0cnkgewogICAgICAgICAgICBpZiAoYWRhcHRlciA9PSBudWxsIHx8ICFoYXNQZXJtaXNzaW9uKCkpIHJldHVybiBmYWxzZTsKICAgICAgICAgICAgYWRhcHRlci5jYW5jZWxEaXNjb3ZlcnkoKTsKICAgICAgICAgICAgQmx1ZXRvb3RoRGV2aWNlIGRldmljZSA9IGFkYXB0ZXIuZ2V0UmVtb3RlRGV2aWNlKG1hY0FkZHJlc3MpOwogICAgICAgICAgICBVWUlEIHNwcFV1aWQgPSBVWUlELmZyb21TdHJpbmcoIjAwMDAxMTAxLTAwMDAtMTAwMC04MDAwLTAwODA1RjlCMzRGQiIpOwogICAgICAgICAgICBzb2NrZXQgPSBkZXZpY2UuY3JlYXRlUmZjb21tU29ja2V0VG9TZXJ2aWNlUmVjb3JkKHNwcFV1aWQpOwogICAgICAgICAgICBzb2NrZXQuY29ubmVjdCgpOwogICAgICAgICAgICBvdXRwdXRTdHJlYW0gPSBzb2NrZXQuZ2V0T3V0cHV0U3RyZWFtKCk7CiAgICAgICAgICAgIHJldHVybiB0cnVlOwogICAgICAgIH0gY2F0Y2ggKEV4Y2VwdGlvbiBlKSB7IGUucHJpbnRTdGFja1RyYWNlKCk7IHJldHVybiBmYWxzZTsgfQogICAgfQoKICAgIEBKYXZhc2NyaXB0SW50ZXJmYWNlCiAgICBwdWJsaWMgYm9vbGVhbiBwcmludEJhc2U2NChTdHJpbmcgYmFzZTY0KSB7CiAgICAgICAgdHJ5IHsKICAgICAgICAgICAgaWYgKG91dHB1dFN0cmVhbSA9PSBudWxsKSByZXR1cm4gZmFsc2U7CiAgICAgICAgICAgIGJ5dGVbXSBieXRlcyA9IEJhc2U2NC5kZWNvZGUoYmFzZTY0LCBCYXNlNjQuREVGQVVMVCk7CiAgICAgICAgICAgIGludCBjaHVua1NpemUgPSAyNTY7CiAgICAgICAgICAgIGZvciAoaW50IGkgPSAwOyBpIDwgYnl0ZXMubGVuZ3RoOyBpICs9IGNodW5rU2l6ZSkgewogICAgICAgICAgICAgICAgaW50IGxlbiA9IE1hdGgubWluKGNodW5rU2l6ZSwgYnl0ZXMubGVuZ3RoIC0gaSk7CiAgICAgICAgICAgICAgICBvdXRwdXRTdHJlYW0ud3JpdGUoYnl0ZXMsIGksIGxlbik7CiAgICAgICAgICAgICAgICBvdXRwdXRTdHJlYW0uZmx1c2goKTsKICAgICAgICAgICAgICAgIFRocmVhZC5zbGVlcCgxNSk7CiAgICAgICAgICAgIH0KICAgICAgICAgICAgcmV0dXJuIHRydWU7CiAgICAgICAgfSBjYXRjaCAoRXhjZXB0aW9uIGUpIHsgZS5wcmludFN0YWNrVHJhY2UoKTsgcmV0dXJuIGZhbHNlOyB9CiAgICB9CgogICAgQEphdmFzY3JpcHRJbnRlcmZhY2UKICAgIHB1YmxpYyB2b2lkIGRpc2Nvbm5lY3QoKSB7CiAgICAgICAgdHJ5IHsKICAgICAgICAgICAgaWYgKG91dHB1dFN0cmVhbSAhPSBudWxsKSBvdXRwdXRTdHJlYW0uY2xvc2UoKTsKICAgICAgICAgICAgaWYgKHNvY2tldCAhPSBudWxsKSBzb2NrZXQuY2xvc2UoKTsKICAgICAgICB9IGNhdGNoIChFeGNlcHRpb24gZSkgeyBlLnByaW50U3RhY2tUcmFjZSgpOyB9CiAgICAgICAgb3V0cHV0U3RyZWFtID0gbnVsbDsKICAgICAgICBzb2NrZXQgPSBudWxsOwogICAgfQp9' | base64 -d > app/src/main/java/com/ruijie/voucherprinter/BluetoothPrinterBridge.java
-
-      - name: Write MainActivity
-        run: |
-          echo 'cGFja2FnZSBjb20ucnVpamllLnZvdWNoZXJwcmludGVyOwoKaW1wb3J0IGFuZHJvaWQuYXBwLkFjdGl2aXR5OwppbXBvcnQgYW5kcm9pZC5vcy5CdW5kbGU7CmltcG9ydCBhbmRyb2lkLndlYi5XZWJTZXR0aW5nczsKaW1wb3J0IGFuZHJvaWQud2ViLldlYkNocm9tZUNsaWVudDsKaW1wb3J0IGFuZHJvaWQud2ViLldlYlZpZXc7CmltcG9ydCBhbmRyb2lkLndlYi5XZWJWaWV3Q2xpZW50OwoKcHVibGljIGNsYXNzIE1haW5BY3Rpdml0eSBleHRlbmRzIEFjdGl2aXR5IHsKICAgIEBPdmVycmlkZQogICAgcHJvdGVjdGVkIHZvaWQgb25DcmVhdGUoQnVuZGxlIHNhdmVkSW5zdGFuY2VTdGF0ZSkgewogICAgICAgIHN1cGVyLm9uQ3JlYXRlKHNhdmVkSW5zdGFuY2VTdGF0ZSk7CiAgICAgICAgV2ViVmlldyB3ZWJWaWV3ID0gbmV3IFdlYlZpZXcodGhpcyk7CiAgICAgICAgc2V0Q29udGVudFZpZXcod2ViVmlldyk7CiAgICAgICAgV2ViU2V0dGluZ3Mgc2V0dGluZ3MgPSB3ZWJWaWV3LmdldFNldHRpbmdzKCk7CiAgICAgICAgc2V0dGluZ3Muc2V0SmF2YVNjcmlwdEVuYWJsZWQodHJ1ZSk7CiAgICAgICAgc2V0dGluZ3Muc2V0RG9tU3RvcmFnZUVuYWJsZWQodHJ1ZSk7CiAgICAgICAgc2V0dGluZ3Muc2V0QWxsb3dGaWxlQWNjZXNzKHRydWUpOwogICAgICAgIHdlYlZpZXcuc2V0V2ViVmlld0NsaWVudChuZXcgV2ViVmlld0NsaWVudCgpKTsKICAgICAgICB3ZWJWaWV3LnNldFdlYkNocm9tZUNsaWVudChuZXcgV2ViQ2hyb21lQ2xpZW50KCkpOwogICAgICAgIHdlYlZpZXcuYWRkSmF2YXNjcmlwdEludGVyZmFjZShuZXcgQmx1ZXRvb3RoUHJpbnRlckJyaWRnZSh0aGlzKSwgIkFuZHJvaWRCVCIpOwogICAgICAgIHdlYlZpZXcubG9hZFVybCgiZmlsZTovL2FuZHJvaWRfYXNzZXQvd3d3L2luZGV4Lmh0bWwiKTsKICAgIH0KfQ==' | base64 -d > app/src/main/java/com/ruijie/voucherprinter/MainActivity.java
-
-      - name: Write Resources and Gradle
-        run: |
-          echo 'PHJlc291cmNlcz48L3Jlc291cmNlcz4=' | base64 -d > app/src/main/res/values/styles.xml
-
-          echo 'cGx1Z2lucyB7CiAgICBpZCAnY29tLmFuZHJvaWQuYXBwbGljYXRpb24nCn0KYW5kcm9pZCB7CiAgICBuYW1lc3BhY2UgJ2NvbS5ydWlqaWUudm91Y2hlcnByaW50ZXInCiAgICBjb21waWxlU2RrIDM0CiAgICBkZWZhdWx0Q29uZmlnIHsKICAgICAgICBhcHBsaWNhdGlvbklkICJjb20ucnVpamllLnZvdWNoZXJwcmludGVyIgogICAgICAgIG1pbk1zayAyNAogICAgICAgIHRhcmdldFNkayAzNAogICAgICAgIHZlcnNpb25Db2RlIDEKICAgICAgICB2ZXJzaW9uTmFtZSAiMS4wIgogICAgfQp9CmRlcGVuZGVuY2llcyB7CiAgICBpbXBsZW1lbnRhdGlvbiAnb3JnLmpzb246anNvbjoyMDIzMTAxMycKfQ==' | base64 -d > app/build.gradle
-
-          echo 'cGx1Z2lucyB7CiAgICBpZCAnY29tLmFuZHJvaWQuYXBwbGljYXRpb24nIHZlcnNpb24gJzguMi4wJyBhcHBseSBmYWxzZQp9' | base64 -d > build.gradle
-
-          echo 'cGx1Z2luTWFuYWdlbWVudCB7CiAgICByZXBvc2l0b3JpZXMgewogICAgICAgIGdvb2dsZSgpCiAgICAgICAgbWF2ZW5DZW50cmFsKCkKICAgICAgICBncmFkbGVQbHVnaW5Qb3J0YWwoKQogICAgfQp9CmRlcGVuZGVuY3lUmVzb2x1dGlvbk1hbmFnZW1lbnQgewogICAgcmVwb3NpdG9yaWVzTW9kZS5zZXQoUmVwb3NpdG9yaWVzTW9kZS5GQUlMX09OX1BST0pFQ1RfUkVQT1MpCiAgICByZXBvc2l0b3JpZXMgewogICAgICAgIGdvb2dsZSgpCiAgICAgICAgbWF2ZW5DZW50cmFsKCkKICAgIH0KfQpyb290UHJvamVjdC5uYW1lID0gIlJ1aWppZVZvdWNoZXJQcmludGVyIgppbmNsdWRlICc6YXBwJw==' | base64 -d > settings.gradle
-
-      - name: Build APK
-        run: |
-          # Force Gradle 8.4 directly instead of default 9.9.4
-          wget -q https://services.gradle.org/distributions/gradle-8.4-bin.zip
-          unzip -q gradle-8.4-bin.zip
           ./gradle-8.4/bin/gradle assembleDebug
 
       - name: Upload APK
