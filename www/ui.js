@@ -1,128 +1,218 @@
-var cv = document.getElementById("cv"), ctx = cv.getContext("2d");
-var pos = { qr:{x:10,y:12}, logo:{x:86,y:16}, wifi:{x:116,y:34}, code:{x:86,y:74} };
-var drag = null, ox = 0, oy = 0;
+/**
+ * ui.js - UI Event Handlers & Application Controller
+ */
 
-function hPx() {
-    var s = document.getElementById("sz").value;
-    var m = s === "custom" ? (parseFloat(document.getElementById("cMm").value) || 15) : parseFloat(s);
-    return Math.max(64, Math.round(m * 8));
-}
+document.addEventListener('DOMContentLoaded', () => {
+    // Initialize Bluetooth Manager
+    const btManager = new window.BluetoothManager();
+    let currentSettings = {};
+    let csvVouchers = [];
 
-function chSz() {
-    document.getElementById("cBox").style.display = (document.getElementById("sz").value === "custom") ? "block" : "none";
-    rst();
-}
+    // DOM Elements
+    const btnConnect = document.getElementById('btnConnect');
+    const connectText = document.getElementById('connectText');
+    const connectIcon = document.getElementById('connectIcon');
+    const deviceList = document.getElementById('deviceList');
+    const connectionStatus = document.getElementById('connectionStatus');
+    const btnPrint = document.getElementById('btnPrint');
+    const btnTextInput = document.getElementById('btnTextInput');
+    const btnCSVInput = document.getElementById('btnCSVInput');
+    const textInputSection = document.getElementById('textInputSection');
+    const csvInputSection = document.getElementById('csvInputSection');
+    const csvFile = document.getElementById('csvFile');
+    const csvPreview = document.getElementById('csvPreview');
+    const previewCanvas = document.getElementById('previewCanvas');
+    const paperWidth = document.getElementById('paperWidth');
+    const wifiLogo = document.getElementById('wifiLogo');
+    const wifiName = document.getElementById('wifiName');
+    const packageInfo = document.getElementById('packageInfo');
+    const voucherCode = document.getElementById('voucherCode');
+    const qrSize = document.getElementById('qrSize');
+    const qrSizeCSV = document.getElementById('qrSizeCSV');
+    const printCount = document.getElementById('printCount');
 
-function rst() {
-    var h = hPx(), q = parseInt(document.getElementById("qs").value) || 64;
-    if (q > h - 12) { q = h - 12; document.getElementById("qs").value = q; }
-    pos.qr = { x:10, y:Math.round((h - q)/2) };
-    pos.logo = { x:q + 20, y:Math.round(h * 0.16) };
-    pos.wifi = { x:q + 50, y:Math.round(h * 0.35) };
-    pos.code = { x:q + 20, y:Math.round(h * 0.78) };
-    draw();
-}
+    // ==========================================
+    // Bluetooth Connection
+    // ==========================================
 
-function drawQr(txt, x, y, s) {
-    var n = 21, cell = Math.max(2, Math.floor(s / n));
-    var realSize = cell * n, str = String(txt);
-    ctx.fillStyle = "#fff"; ctx.fillRect(x, y, realSize + 4, realSize + 4);
-    ctx.fillStyle = "#000";
-    var ox = x + 2, oy = y + 2;
-    function box(r, c) {
-        ctx.fillRect(ox + c*cell, oy + r*cell, cell*7, cell);
-        ctx.fillRect(ox + c*cell, oy + (r+6)*cell, cell*7, cell);
-        ctx.fillRect(ox + c*cell, oy + r*cell, cell, cell*7);
-        ctx.fillRect(ox + (c+6)*cell, oy + r*cell, cell, cell*7);
-        ctx.fillRect(ox + (c+2)*cell, oy + (r+2)*cell, cell*3, cell*3);
-    }
-    box(0,0); box(0,14); box(14,0);
-    for (var i = 8; i < 13; i += 2) {
-        ctx.fillRect(ox + i*cell, oy + 6*cell, cell, cell);
-        ctx.fillRect(ox + 6*cell, oy + i*cell, cell, cell);
-    }
-    var hash = 0;
-    for (var j = 0; j < str.length; j++) hash = ((hash << 5) - hash) + str.charCodeAt(j);
-    for (var r = 0; r < n; r++) {
-        for (var c = 0; c < n; c++) {
-            if ((r < 8 && c < 8) || (r < 8 && c > 12) || (r > 12 && c < 8) || r === 6 || c === 6) continue;
-            var v = Math.abs(Math.sin(hash + r * 31 + c * 17));
-            if (v > 0.55) ctx.fillRect(ox + c*cell, oy + r*cell, cell, cell);
+    btnConnect.addEventListener('click', async () => {
+        if (btManager.isConnected) {
+            // Disconnect
+            btManager.disconnect();
+            updateConnectionUI(false);
+            return;
         }
-    }
-}
 
-function drawLogo(t, x, y) {
-    if (t === "none") return;
-    ctx.strokeStyle = "#000"; ctx.fillStyle = "#000"; ctx.lineWidth = 2.5;
-    if (t === "wave") {
-        ctx.beginPath(); ctx.arc(x+12, y+18, 3, 0, 6.28); ctx.fill();
-        ctx.beginPath(); ctx.arc(x+12, y+18, 8, -2.35, -0.78); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x+12, y+18, 14, -2.35, -0.78); ctx.stroke();
-    } else if (t === "circle") {
-        ctx.beginPath(); ctx.arc(x+12, y+11, 11, 0, 6.28); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x+12, y+16, 2.5, 0, 6.28); ctx.fill();
-        ctx.beginPath(); ctx.arc(x+12, y+16, 7, -2.35, -0.78); ctx.stroke();
-    } else if (t === "bars") {
-        ctx.fillRect(x+2, y+14, 4, 6); ctx.fillRect(x+8, y+10, 4, 10);
-        ctx.fillRect(x+14, y+6, 4, 14); ctx.fillRect(x+20, y+2, 4, 18);
-    }
-}
+        // Check Web Bluetooth support
+        if (!btManager.isAvailable()) {
+            showStatus('Web Bluetooth မရရှိပါ။ Chrome browser ကို သုံးပါ။', 'error');
+            return;
+        }
 
-function render(w, p, c) {
-    var h = hPx(), q = parseInt(document.getElementById("qs").value) || 64;
-    cv.width = 384; cv.height = h;
-    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 384, h);
-    drawQr(c, pos.qr.x, pos.qr.y, q);
-    drawLogo(document.getElementById("lg").value, pos.logo.x, pos.logo.y);
-    ctx.fillStyle = "#000"; ctx.font = "bold 20px sans-serif";
-    ctx.fillText(w, pos.wifi.x, pos.wifi.y);
-    ctx.font = "bold 24px sans-serif";
-    ctx.fillText(p + ": " + c, pos.code.x, pos.code.y);
-    ctx.font = "14px monospace";
-    ctx.fillText("- - - - - - - - - - - - - - - - -", 10, h - 2);
-}
+        try {
+            // Show loading
+            connectText.textContent = 'ရှာဖွေနေသည်...';
+            connectIcon.innerHTML = '<span class="spinner"></span>';
+            btnConnect.disabled = true;
 
-function draw() {
-    render(document.getElementById("wf").value || "SAN", document.getElementById("pk").value || "1GB", document.getElementById("cd").value || "258654");
-}
+            // Request device
+            const device = await btManager.requestDevice();
+            showStatus(device.name + ' ရွေးချယ်ပြီးပါပြီ။ ချိတ်ဆက်နေသည်...', 'info');
 
-cv.addEventListener("touchstart", function(e) {
-    var r = cv.getBoundingClientRect(), t = e.touches[0];
-    var px = (t.clientX - r.left) * (cv.width / r.width), py = (t.clientY - r.top) * (cv.height / r.height);
-    var q = parseInt(document.getElementById("qs").value) || 64;
-    if (px >= pos.qr.x && px <= pos.qr.x + q && py >= pos.qr.y && py <= pos.qr.y + q) drag = "qr";
-    else if (Math.abs(px - pos.logo.x) < 30 && Math.abs(py - pos.logo.y) < 30) drag = "logo";
-    else if (py < cv.height * 0.5 && px > pos.wifi.x - 20) drag = "wifi";
-    else drag = "code";
-    ox = px - pos[drag].x; oy = py - pos[drag].y; e.preventDefault();
-}, {passive:false});
+            // Connect
+            await btManager.connect();
+            updateConnectionUI(true);
+            showStatus('✅ ' + device.name + ' ချိတ်ဆက်ပြီးပါပြီ!', 'success');
 
-cv.addEventListener("touchmove", function(e) {
-    if (!drag) return;
-    var r = cv.getBoundingClientRect(), t = e.touches[0];
-    var px = (t.clientX - r.left) * (cv.width / r.width), py = (t.clientY - r.top) * (cv.height / r.height);
-    pos[drag].x = Math.max(0, Math.min(cv.width - 20, Math.round(px - ox)));
-    pos[drag].y = Math.max(10, Math.min(cv.height - 5, Math.round(py - oy)));
-    draw(); e.preventDefault();
-}, {passive:false});
-
-cv.addEventListener("touchend", function() { drag = null; });
-
-function toRaster() {
-    var w = cv.width, h = cv.height, d = ctx.getImageData(0, 0, w, h).data, bpr = w / 8;
-    var out = [0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, bpr & 255, (bpr >> 8) & 255, h & 255, (h >> 8) & 255];
-    for (var y = 0; y < h; y++) {
-        for (var bx = 0; bx < bpr; bx++) {
-            var b = 0;
-            for (var bit = 0; bit < 8; bit++) {
-                var p = (y * w + (bx * 8 + bit)) * 4;
-                if (d[p] < 160) b |= (1 << (7 - bit));
+        } catch (error) {
+            console.error('Connection failed:', error);
+            if (error.name === 'NotFoundError') {
+                showStatus('Device မရွေးချယ်ပါ', 'info');
+            } else {
+                showStatus('❌ ချိတ်ဆက်မရပါ: ' + error.message, 'error');
             }
-            out.push(b);
+            resetConnectButton();
+        }
+    });
+
+    function updateConnectionUI(connected) {
+        if (connected) {
+            connectText.textContent = 'Disconnect';
+            connectIcon.textContent = '🔗';
+            btnConnect.classList.add('connected');
+            btnPrint.disabled = false;
+        } else {
+            resetConnectButton();
+            btnPrint.disabled = true;
         }
     }
-    return new Uint8Array(out);
-}
 
-rst();
+    function resetConnectButton() {
+        connectText.textContent = 'Bluetooth Printer ရှာဖွေမည်';
+        connectIcon.textContent = '🔍';
+        btnConnect.classList.remove('connected');
+        btnConnect.disabled = false;
+    }
+
+    function showStatus(message, type) {
+        connectionStatus.textContent = message;
+        connectionStatus.className = 'status ' + type;
+    }
+
+    // ==========================================
+    // Input Mode Toggle
+    // ==========================================
+
+    btnTextInput.addEventListener('click', () => {
+        btnTextInput.classList.add('active');
+        btnCSVInput.classList.remove('active');
+        textInputSection.style.display = 'block';
+        csvInputSection.style.display = 'none';
+        updatePreview();
+    });
+
+    btnCSVInput.addEventListener('click', () => {
+        btnCSVInput.classList.add('active');
+        btnTextInput.classList.remove('active');
+        csvInputSection.style.display = 'block';
+        textInputSection.style.display = 'none';
+    });
+
+    // ==========================================
+    // CSV File Handling
+    // ==========================================
+
+    csvFile.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            try {
+                csvVouchers = parseCSV(event.target.result);
+                csvPreview.innerHTML = `<strong>${csvVouchers.length} vouchers found:</strong><br>` +
+                    csvVouchers.slice(0, 10).map((v, i) =>
+                        `${i + 1}. ${v.code} | ${v.wifiName} | ${v.package}`
+                    ).join('<br>') +
+                    (csvVouchers.length > 10 ? `<br>... and ${csvVouchers.length - 10} more` : '');
+
+                showStatus(`✅ CSV မှ ${csvVouchers.length} vouchers ရှာတွေ့ပါပြီ`, 'success');
+            } catch (err) {
+                showStatus('❌ CSV ဖတ်မရပါ: ' + err.message, 'error');
+            }
+        };
+        reader.readAsText(file);
+    });
+
+    // ==========================================
+    // Live Preview Update
+    // ==========================================
+
+    function getCurrentSettings() {
+        const isCSVMode = btnCSVInput.classList.contains('active');
+
+        return {
+            paperWidth: paperWidth.value,
+            wifiLogoStyle: wifiLogo.value,
+            wifiName: wifiName.value || 'SAN',
+            package: packageInfo.value || '1GB',
+            voucherCode: voucherCode.value || '000000',
+            qrSize: isCSVMode ? parseInt(qrSizeCSV.value) || 6 : parseInt(qrSize.value) || 6,
+            copies: isCSVMode ? parseInt(printCount.value) || 1 : 1,
+            vouchers: isCSVMode && csvVouchers.length > 0 ? csvVouchers : null
+        };
+    }
+
+    function updatePreview() {
+        currentSettings = getCurrentSettings();
+        renderPreview(previewCanvas, currentSettings);
+    }
+
+    // Attach live update listeners
+    [wifiName, packageInfo, voucherCode, qrSize, qrSizeCSV, paperWidth, wifiLogo, printCount].forEach(el => {
+        el.addEventListener('input', updatePreview);
+        el.addEventListener('change', updatePreview);
+    });
+
+    // Initial preview
+    updatePreview();
+
+    // ==========================================
+    // Print Button
+    // ==========================================
+
+    btnPrint.addEventListener('click', async () => {
+        if (!btManager.isConnected) {
+            showStatus('❌ Printer ချိတ်ဆက်ထားခြင်းမရှိပါ', 'error');
+            return;
+        }
+
+        try {
+            btnPrint.disabled = true;
+            btnPrint.textContent = '🖨️ Print နေသည်...';
+
+            currentSettings = getCurrentSettings();
+
+            await printVoucher(btManager, currentSettings);
+
+            showStatus('✅ Print အောင်မြင်ပါပြီ!', 'success');
+
+        } catch (error) {
+            console.error('Print error:', error);
+            showStatus('❌ Print မအောင်မြင်ပါ: ' + error.message, 'error');
+        } finally {
+            btnPrint.disabled = false;
+            btnPrint.textContent = '🖨️ Print ထုတ်မည်';
+        }
+    });
+
+    // ==========================================
+    // Handle page visibility (reconnect on focus)
+    // ==========================================
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden && btManager.isConnected) {
+            // Device might have disconnected while tab was hidden
+        }
+    });
+});
