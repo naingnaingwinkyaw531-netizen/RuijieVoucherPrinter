@@ -12,9 +12,9 @@ var QRGen = (function() {
     }
     function makeQR(text) {
         var str = String(text), size = 21;
-        var m = [];
+        var m = new Array(size);
         for (var r = 0; r < size; r++) {
-            m[r] = [];
+            m[r] = new Array(size);
             for (var c = 0; c < size; c++) m[r][c] = null;
         }
         function finder(r, c) {
@@ -36,7 +36,8 @@ var QRGen = (function() {
         }
         m[size - 8][8] = 1;
 
-        var bits =;
+        var bits = new Array();
+        bits.push(0, 1, 0, 0);
         var len = Math.min(str.length, 17);
         for (var b = 7; b >= 0; b--) bits.push((len >> b) & 1);
         for (var k = 0; k < len; k++) {
@@ -45,20 +46,20 @@ var QRGen = (function() {
         }
         for (var z = 0; z < 4 && bits.length < 152; z++) bits.push(0);
         while (bits.length % 8 !== 0) bits.push(0);
-        var pad = [0xEC, 0x11], pi = 0;
+        var pad = new Array(0xEC, 0x11), pi = 0;
         while (bits.length < 152) {
             var pb = pad[pi % 2]; pi++;
             for (var b3 = 7; b3 >= 0; b3--) bits.push((pb >> b3) & 1);
         }
 
-        var dataBytes = [];
+        var dataBytes = new Array();
         for (var d = 0; d < 19; d++) {
             var val = 0;
             for (var b4 = 0; b4 < 8; b4++) val = (val << 1) | bits[d * 8 + b4];
             dataBytes.push(val);
         }
-        var ecGen = [0x07, 0x35, 0x8F, 0x2F, 0x62, 0x22, 0x4E];
-        var rem =;
+        var ecGen = new Array(0x07, 0x35, 0x8F, 0x2F, 0x62, 0x22, 0x4E);
+        var rem = new Array(0, 0, 0, 0, 0, 0, 0);
         for (var db = 0; db < dataBytes.length; db++) {
             var factor = dataBytes[db] ^ rem[0];
             rem.shift(); rem.push(0);
@@ -67,17 +68,19 @@ var QRGen = (function() {
             }
         }
         var allBytes = dataBytes.concat(rem);
-        var allBits = [];
+        var allBits = new Array();
         for (var ab = 0; ab < allBytes.length; ab++) {
             for (var b5 = 7; b5 >= 0; b5--) allBits.push((allBytes[ab] >> b5) & 1);
         }
 
-        var fmt =;
-        var f1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
-        var f2 = [[20,8],[19,8],[18,8],[17,8],[16,8],[15,8],[14,8],[8,13],[8,14],[8,15],[8,16],[8,17],[8,18],[8,19],[8,20]];
+        var fmt = new Array(1,1,1,0,1,1,1,1,1,0,0,0,1,0,0);
+        var f1R = new Array(8,8,8,8,8,8,8,8,7,5,4,3,2,1,0);
+        var f1C = new Array(0,1,2,3,4,5,7,8,8,8,8,8,8,8,8);
+        var f2R = new Array(20,19,18,17,16,15,14,8,8,8,8,8,8,8,8);
+        var f2C = new Array(8,8,8,8,8,8,8,13,14,15,16,17,18,19,20);
         for (var fi = 0; fi < 15; fi++) {
-            m[f1[fi][0]][f1[fi][1]] = fmt[fi];
-            m[f2[fi][0]][f2[fi][1]] = fmt[fi];
+            m[f1R[fi]][f1C[fi]] = fmt[fi];
+            m[f2R[fi]][f2C[fi]] = fmt[fi];
         }
 
         var bi = 0, up = true;
