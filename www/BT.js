@@ -1,97 +1,228 @@
-var dev = null, csv = [];
+/**
+ * BT.js - Bluetooth Low Energy Manager for Thermal Printers
+ * Handles scanning, connecting, and ESC/POS printing
+ */
 
-function scanBt() {
-    var st = document.getElementById("st");
-    st.innerHTML = "⏳ ရှာဖွေနေပါသည်...";
-    if (typeof bluetoothSerial === "undefined") {
-        st.innerHTML = "❌ APK အတွင်း၌သာ Bluetooth အလုပ်လုပ်ပါသည်။";
-        return;
+class BluetoothManager {
+    constructor() {
+        this.device = null;
+        this.server = null;
+        this.characteristic = null;
+        this.isConnected = false;
+        this.scanTimer = null;
+        this.onDeviceFound = null;
+        this.onConnectionChange = null;
+
+        // Common BLE printer service/characteristic UUIDs
+        this.SERVICE_UUIDS = [
+            '000018f0-0000-1000-8000-00805f9b34fb', // Standard printer service
+            '0000fff0-0000-1000-8000-00805f9b34fb', // Common Chinese printers
+            '0000ffe0-0000-1000-8000-00805f9b34fb', // Another common one
+            '49535343-fe7d-4ae5-8fa9-9fafd205e455', // Some printers
+            '00001101-0000-1000-8000-00805f9b34fb', // SPP over BLE
+        ];
+
+        this.CHARACTERISTIC_UUIDS = [
+            '00002af1-0000-1000-8000-00805f9b34fb', // Write characteristic
+            '0000fff1-0000-1000-8000-00805f9b34fb',
+            '0000ffe1-0000-1000-8000-00805f9b34fb',
+            '49535343-1e4d-4bd9-ba61-23c647249616',
+            '00002af0-0000-1000-8000-00805f9b34fb',
+        ];
     }
-    if (window.cordova && cordova.plugins && cordova.plugins.permissions) {
-        var p = cordova.plugins.permissions;
-        p.requestPermissions([p.BLUETOOTH_CONNECT, p.BLUETOOTH_SCAN, p.ACCESS_FINE_LOCATION], listBt, listBt);
-    } else {
-        listBt();
+
+    /**
+     * Check if Web Bluetooth is available
+     */
+    isAvailable() {
+        return navigator.bluetooth !== undefined;
     }
-}
 
-function listBt() {
-    var st = document.getElementById("st"), dl = document.getElementById("dl");
-    dl.innerHTML = "";
-    bluetoothSerial.isEnabled(function() {
-        bluetoothSerial.list(function(devs) {
-            if (!devs.length) {
-                st.innerHTML = "⚠️ Bluetooth Setting တွင် Printer ကို အရင် Pair လုပ်ပါ။";
-                return;
+    /**
+     * Request a device using Web Bluetooth API
+     */
+    async requestDevice() {
+        try {
+            const filters = [];
+
+            // Try accepting all devices first
+            const options = {
+                acceptAllDevices: true,
+                optionalServices: this.SERVICE_UUIDS
+            };
+
+            this.device = await navigator.bluetooth.requestDevice(options);
+
+            console.log('Selected device:', this.device.name, this.device.id);
+
+            if (this.onDeviceFound) {
+                this.onDeviceFound(this.device);
             }
-            st.innerHTML = "ချိတ်ဆက်မည့် Printer ကို နှိပ်ရွေးပါ:";
-            for (var i = 0; i < devs.length; i++) {
-                (function(d) {
-                    var b = document.createElement("button");
-                    b.type = "button";
-                    b.textContent = "🖨️ " + (d.name || "Printer") + " (" + d.address + ")";
-                    b.style.cssText = "display:block;width:100%;margin:6px 0;padding:12px;background:#e3f2fd;border:1px solid #2196f3;border-radius:8px;text-align:left;font-weight:bold;color:#000";
-                    b.onclick = function() { connBt(d); };
-                    dl.appendChild(b);
-                })(devs[i]);
+
+            return this.device;
+        } catch (error) {
+            console.error('Device selection error:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Connect to the selected device
+     */
+    async connect() {
+        if (!this.device) {
+            throw new Error('No device selected');
+        }
+
+        try {
+            this.server = await this.device.gatt.connect();
+            console.log('GATT connected');
+
+            // Find the write characteristic
+            let foundChar = null;
+
+            for (const serviceUuid of this.SERVICE_UUIDS) {
+                try {
+                    const service = await this.server.getPrimaryService(serviceUuid);
+                    console.log('Found service:', serviceUuid);
+
+                    for (const charUuid of this.CHARACTERISTIC_UUIDS) {
+                        try {
+                            const char = await service.getCharacteristic(charUuid);
+                            console.log('Found characteristic:', charUuid);
+                            foundChar = char;
+                            break;
+                        } catch (e) {
+                            // Characteristic not found in this service
+                        }
+                    }
+
+                    if (foundChar) break;
+                } catch (e) {
+                    // Service not found
+                }
             }
-        }, function(e) { st.innerHTML = "Error: " + e; });
-    }, function() { st.innerHTML = "❌ ဖုန်း Bluetooth ကို အရင်ဖွင့်ပါ။"; });
-}
-function connBt(d) {
-    var st = document.getElementById("st");
-    st.innerHTML = "⏳ " + d.name + " နှင့် ချိတ်ဆက်နေသည်...";
-    bluetoothSerial.connect(d.address, function() {
-        dev = d;
-        st.innerHTML = "✅ ချိတ်ဆက်ပြီးပါပြီ: " + d.name;
-        document.getElementById("dl").innerHTML = "";
-    }, function(e) { st.innerHTML = "❌ ချိတ်ဆက်မရပါ: " + e; });
-}
 
-function rdCsv(ev) {
-    var f = ev.target.files[0];
-    if (!f) return;
-    var r = new FileReader();
-    r.onload = function(e) {
-        var lines = e.target.result.split(/\r?\n/);
-        csv = [];
-        for (var i = 0; i < lines.length; i++) {
-            var c = lines[i].trim().split(",");
-            var cd = c[0] ? c[0].replace(/"/g, "").trim() : "";
-            if (i === 0 && (cd.toLowerCase().indexOf("code") !== -1 || cd.toLowerCase().indexOf("voucher") !== -1)) continue;
-            if (cd) csv.push(cd);
-        }
-        if (csv.length) {
-            document.getElementById("cd").value = csv[0];
-            draw();
-            alert("✅ Voucher (" + csv.length + ") ခု ဖတ်ပြီးပါပြီ။");
-        } else {
-            alert("⚠️ CSV ထဲတွင် Code မတွေ့ပါ။");
-        }
-    };
-    r.readAsText(f);
-}
+            if (!foundChar) {
+                // Try to enumerate services dynamically
+                try {
+                    const services = await this.server.getPrimaryServices();
+                    console.log('Available services:', services.map(s => s.uuid));
 
-function prn() {
-    if (!dev) { alert("⚠️ Bluetooth Printer ကို အရင်ချိတ်ဆက်ပါ။"); return; }
-    var w = document.getElementById("wf").value || "SAN";
-    var p = document.getElementById("pk").value || "1GB";
-    var list = csv.length ? csv : [document.getElementById("cd").value || "258654"];
-    var idx = 0;
-    function next() {
-        if (idx >= list.length) {
-            bluetoothSerial.write("\n\n", function() {
-                draw();
-                alert("✅ (" + list.length + ") စောင် Print ထုတ်ပြီးပါပြီ!");
+                    for (const service of services) {
+                        try {
+                            const characteristics = await service.getCharacteristics();
+                            console.log('Service', service.uuid, 'has characteristics:',
+                                characteristics.map(c => c.uuid));
+
+                            for (const char of characteristics) {
+                                if (char.properties.write || char.properties.writeWithoutResponse) {
+                                    foundChar = char;
+                                    console.log('Using writable characteristic:', char.uuid);
+                                    break;
+                                }
+                            }
+                            if (foundChar) break;
+                        } catch (e) {
+                            console.warn('Cannot read characteristics for service:', service.uuid);
+                        }
+                    }
+                } catch (e) {
+                    console.error('Cannot enumerate services:', e);
+                }
+            }
+
+            if (!foundChar) {
+                throw new Error('Cannot find writable characteristic. Printer may not be compatible.');
+            }
+
+            this.characteristic = foundChar;
+            this.isConnected = true;
+
+            // Listen for disconnection
+            this.device.addEventListener('gattserverdisconnected', () => {
+                this.isConnected = false;
+                this.characteristic = null;
+                this.server = null;
+                if (this.onConnectionChange) {
+                    this.onConnectionChange(false);
+                }
             });
-            return;
+
+            if (this.onConnectionChange) {
+                this.onConnectionChange(true);
+            }
+
+            return true;
+        } catch (error) {
+            console.error('Connection error:', error);
+            this.isConnected = false;
+            throw error;
         }
-        render(w, p, list[idx]);
-        var raster = toRaster();
-        bluetoothSerial.write(raster.buffer, function() {
-            idx++;
-            setTimeout(next, 250);
-        }, function(err) { alert("❌ Print Error: " + err); });
     }
-    next();
+
+    /**
+     * Disconnect from device
+     */
+    disconnect() {
+        if (this.device && this.device.gatt.connected) {
+            this.device.gatt.disconnect();
+        }
+        this.isConnected = false;
+        this.characteristic = null;
+        this.server = null;
+        if (this.onConnectionChange) {
+            this.onConnectionChange(false);
+        }
+    }
+
+    /**
+     * Send data to printer via BLE
+     */
+    async sendData(data) {
+        if (!this.characteristic) {
+            throw new Error('Not connected to printer');
+        }
+
+        // Convert to Uint8Array if needed
+        let buffer;
+        if (data instanceof Uint8Array) {
+            buffer = data;
+        } else if (data instanceof ArrayBuffer) {
+            buffer = new Uint8Array(data);
+        } else {
+            buffer = new Uint8Array(data);
+        }
+
+        // BLE has MTU limits, chunk the data
+        const MTU_SIZE = 180; // Safe MTU size for most BLE printers
+
+        for (let i = 0; i < buffer.length; i += MTU_SIZE) {
+            const chunk = buffer.slice(i, Math.min(i + MTU_SIZE, buffer.length));
+            await this.characteristic.writeValue(chunk);
+            // Small delay between chunks
+            await this.sleep(10);
+        }
+    }
+
+    /**
+     * Sleep helper
+     */
+    sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    /**
+     * Get connection status
+     */
+    getStatus() {
+        return {
+            isConnected: this.isConnected,
+            deviceName: this.device ? this.device.name : null,
+            deviceId: this.device ? this.device.id : null
+        };
+    }
 }
+
+// Export as global
+window.BluetoothManager = BluetoothManager;
