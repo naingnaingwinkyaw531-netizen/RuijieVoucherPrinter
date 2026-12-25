@@ -59,7 +59,9 @@ var QRGen = (function() {
             dataBytes.push(val);
         }
         var ecGen = new Array(0x07, 0x35, 0x8F, 0x2F, 0x62, 0x22, 0x4E);
-        var rem = new Array(0, 0, 0, 0, 0, 0, 0);
+        var rem = new Array(7);
+        for (var ri = 0; ri < 7; ri++) rem[ri] = 0;
+
         for (var db = 0; db < dataBytes.length; db++) {
             var factor = dataBytes[db] ^ rem[0];
             rem.shift(); rem.push(0);
