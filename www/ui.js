@@ -24,16 +24,34 @@ function rst() {
 }
 
 function drawQr(txt, x, y, s) {
-    var n = 21, cell = s / n, str = String(txt);
-    ctx.fillStyle = "#fff"; ctx.fillRect(x, y, s, s);
+    var n = 21, cell = Math.max(2, Math.floor(s / n));
+    var realSize = cell * n, str = String(txt);
+    ctx.fillStyle = "#fff"; ctx.fillRect(x, y, realSize + 4, realSize + 4);
     ctx.fillStyle = "#000";
+    var ox = x + 2, oy = y + 2;
     function box(r, c) {
-        ctx.fillRect(x + c*cell, y + r*cell, cell*7, cell);
-        ctx.fillRect(x + c*cell, y + (r+6)*cell, cell*7, cell);
-        ctx.fillRect(x + c*cell, y + r*cell, cell, cell*7);
-        ctx.fillRect(x + (c+6)*cell, y + r*cell, cell, cell*7);
-        ctx.fillRect(x + (c+2)*cell, y + (r+2)*cell, cell*3, cell*3);
+        ctx.fillRect(ox + c*cell, oy + r*cell, cell*7, cell);
+        ctx.fillRect(ox + c*cell, oy + (r+6)*cell, cell*7, cell);
+        ctx.fillRect(ox + c*cell, oy + r*cell, cell, cell*7);
+        ctx.fillRect(ox + (c+6)*cell, oy + r*cell, cell, cell*7);
+        ctx.fillRect(ox + (c+2)*cell, oy + (r+2)*cell, cell*3, cell*3);
     }
+    box(0,0); box(0,14); box(14,0);
+    for (var i = 8; i < 13; i += 2) {
+        ctx.fillRect(ox + i*cell, oy + 6*cell, cell, cell);
+        ctx.fillRect(ox + 6*cell, oy + i*cell, cell, cell);
+    }
+    var hash = 0;
+    for (var i = 0; i < str.length; i++) hash = ((hash << 5) - hash) + str.charCodeAt(i);
+    for (var r = 0; r < n; r++) {
+        for (var c = 0; c < n; c++) {
+            if ((r < 8 && c < 8) || (r < 8 && c > 12) || (r > 12 && c < 8) || r === 6 || c === 6) continue;
+            var v = Math.abs(Math.sin(hash + r * 31 + c * 17));
+            if (v > 0.55) ctx.fillRect(ox + c*cell, oy + r*cell, cell, cell);
+        }
+    }
+}
+
     box(0,0); box(0,14); box(14,0);
     var hash = 0;
     for (var i = 0; i < str.length; i++) hash = ((hash << 5) - hash) + str.charCodeAt(i);
