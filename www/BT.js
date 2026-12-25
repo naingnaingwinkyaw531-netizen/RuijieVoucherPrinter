@@ -38,7 +38,6 @@ function listBt() {
         }, function(e) { st.innerHTML = "Error: " + e; });
     }, function() { st.innerHTML = "❌ ဖုန်း Bluetooth ကို အရင်ဖွင့်ပါ။"; });
 }
-
 function connBt(d) {
     var st = document.getElementById("st");
     st.innerHTML = "⏳ " + d.name + " နှင့် ချိတ်ဆက်နေသည်...";
@@ -79,7 +78,6 @@ function prn() {
     var p = document.getElementById("pk").value || "1GB";
     var list = csv.length ? csv : [document.getElementById("cd").value || "258654"];
     var idx = 0;
-
     function next() {
         if (idx >= list.length) {
             bluetoothSerial.write("\n\n", function() {
@@ -93,10 +91,7 @@ function prn() {
         bluetoothSerial.write(raster.buffer, function() {
             idx++;
             setTimeout(next, 250);
-        }, function(err) {
-            alert("❌ Print Error: " + err);
-        });
+        }, function(err) { alert("❌ Print Error: " + err); });
     }
     next();
 }
-
