@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Ruijie Voucher Printer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Section 1: Bluetooth Connection -->
+        <div class="card">
+            <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
+            <button id="btnConnect" class="btn btn-primary">
+                <span id="connectIcon">🔍</span>
+                <span id="connectText">Bluetooth Printer ရှာဖွေမည်</span>
+            </button>
+            <div id="deviceList" class="device-list"></div>
+            <div id="connectionStatus" class="status"></div>
+        </div>
+
+        <!-- Section 2: Voucher Settings -->
+        <div class="card">
+            <h2>2. တစ်ခုချင်းစီအတွက် နှင့် ဒီဇိုင်း ရွေးချယ်ရန်</h2>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>တစ်ခုချင်းစီ (48mm × အနံ):</label>
+                    <select id="paperWidth">
+                        <option value="10">48mm × 10mm</option>
+                        <option value="11">48mm × 11mm</option>
+                        <option value="12" selected>48mm × 12mm</option>
+                        <option value="custom">Custom (စိတ်ကြိုက်)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Wi-Fi Logo ဒီဇိုင်း:</label>
+                    <select id="wifiLogo">
+                        <option value="classic_wave">1. Classic Wave</option>
+                        <option value="simple_bars">2. Simple Bars</option>
+                        <option value="dot_grid">3. Dot Grid</option>
+                        <option value="signal_arcs">4. Signal Arcs</option>
+                        <option value="minimal">5. Minimal</option>
+                        <option value="bold">6. Bold</option>
+                        <option value="rounded">7. Rounded</option>
+                        <option value="tech">8. Tech Style</option>
+                        <option value="elegant">9. Elegant</option>
+                        <option value="modern">10. Modern</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Wi-Fi နာမည်:</label>
+                    <input type="text" id="wifiName" placeholder="SAN" value="SAN">
+                </div>
+                <div class="form-group">
+                    <label>Package:</label>
+                    <input type="text" id="packageInfo" placeholder="1GB" value="1GB">
+                </div>
+            </div>
+
+            <div class="form-row input-buttons">
+                <button id="btnTextInput" class="btn btn-input active">
+                    ✏️ Text ရိုက်မည်
+                </button>
+                <button id="btnCSVInput" class="btn btn-input">
+                    📊 CSV ဖိုင်ထည့်မည်
+                </button>
+            </div>
+
+            <!-- Text Input Mode -->
+            <div id="textInputSection" class="input-section">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Voucher Code (QR):</label>
+                        <input type="text" id="voucherCode" placeholder="258654" value="258654">
+                    </div>
+                    <div class="form-group">
+                        <label>QR အရွယ်အစား:</label>
+                        <input type="number" id="qrSize" min="1" max="16" value="6">
+                    </div>
+                </div>
+            </div>
+
+            <!-- CSV Input Mode -->
+            <div id="csvInputSection" class="input-section" style="display:none;">
+                <div class="form-group">
+                    <label>CSV File ရွေးပါ:</label>
+                    <input type="file" id="csvFile" accept=".csv,.txt" class="file-input">
+                </div>
+                <div id="csvPreview" class="csv-preview"></div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>QR အရွယ်အစား:</label>
+                        <input type="number" id="qrSizeCSV" min="1" max="16" value="6">
+                    </div>
+                    <div class="form-group">
+                        <label>Print Count:</label>
+                        <input type="number" id="printCount" min="1" value="1">
+                    </div>
+                </div>
+            </div>
+
+            <div class="hint">
+                👆 QR နှင့် စာသားများကို လက်ဖြင့်ပြင်ဆင်ပြီး နေရာရွေးနိုင်ပါသည်
+            </div>
+
+            <!-- Preview -->
+            <div class="preview-box">
+                <canvas id="previewCanvas" width="300" height="200"></canvas>
+            </div>
+
+            <!-- Print Button -->
+            <button id="btnPrint" class="btn btn-print" disabled>
+                🖨️ Print ထုတ်မည်
+            </button>
+        </div>
+    </div>
+
+    <!-- Hidden canvas for QR generation -->
+    <canvas id="qrCanvas" style="display:none;"></canvas>
+
+    <script src="QR.js"></script>
+    <script src="BT.js"></script>
+    <script src="ui.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
