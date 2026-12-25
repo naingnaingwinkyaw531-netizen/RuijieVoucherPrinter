@@ -16,7 +16,7 @@ input,select{width:100%;padding:10px;border-radius:8px;border:none;font-size:15p
 .btn-blue{width:100%;padding:12px;background:#1976d2;color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:bold}
 .btn-gray{width:100%;padding:12px;background:#5c6b73;color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:bold}
 .btn-green{width:100%;padding:15px;background:#2e7d32;color:#fff;border:none;border-radius:8px;font-size:18px;font-weight:bold;margin-top:10px}
-.canvas-wrap{background:#e0e0e0;padding:10px;border-radius:8px;text-align:center;margin-bottom:10px;overflow-x:auto}
+.canvas-wrap{background:#e0e0e0;padding:10px;border-radius:8px;text-align:center;margin-bottom:10px}
 canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
 </style>
 </head>
@@ -24,9 +24,9 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
 
 <div class="card">
 <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
-<button type="button" class="btn-blue" onclick="scanDevices()">🔵 Bluetooth Printer ရှာဖွေမည်</button>
-<div id="status" style="margin-top:8px;font-size:14px"></div>
-<div id="devList" style="margin-top:8px"></div>
+<button type="button" class="btn-blue" onclick="scanBt()">🔵 Bluetooth Printer ရှာဖွေမည်</button>
+<div id="st" style="margin-top:8px;font-size:14px"></div>
+<div id="dl" style="margin-top:8px"></div>
 </div>
 
 <div class="card">
@@ -34,7 +34,7 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
 <div class="row">
 <div class="col">
 <label>စာရွက်ဆိုဒ် (48mm × အနံ):</label>
-<select id="sizeSel" onchange="changeSize()">
+<select id="sz" onchange="chSz()">
 <option value="10">48mm × 10mm</option>
 <option value="11">48mm × 11mm</option>
 <option value="12" selected>48mm × 12mm</option>
@@ -42,13 +42,13 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
 <option value="custom">Custom (စိတ်ကြိုက်)</option>
 </select>
 </div>
-<div class="col" id="customBox" style="display:none">
+<div class="col" id="cBox" style="display:none">
 <label>အနံ (mm):</label>
-<input type="number" id="customMm" value="15" min="8" max="100" oninput="drawPreview()">
+<input type="number" id="cMm" value="15" oninput="draw()">
 </div>
 <div class="col">
 <label>Wi-Fi Logo ဒီဇိုင်း:</label>
-<select id="logoSel" onchange="drawPreview()">
+<select id="lg" onchange="draw()">
 <option value="wave">1. Classic Wave</option>
 <option value="circle">2. Modern Circle</option>
 <option value="bars">3. Signal Bars</option>
@@ -58,27 +58,27 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
 </div>
 
 <div class="row">
-<div class="col"><label>Wi-Fi နာမည်:</label><input type="text" id="wifi" value="SAN" oninput="drawPreview()"></div>
-<div class="col"><label>Package:</label><input type="text" id="pkg" value="1GB" oninput="drawPreview()"></div>
+<div class="col"><label>Wi-Fi နာမည်:</label><input type="text" id="wf" value="SAN" oninput="draw()"></div>
+<div class="col"><label>Package:</label><input type="text" id="pk" value="1GB" oninput="draw()"></div>
 </div>
 
 <div class="row" style="margin-bottom:10px">
-<div class="col"><button type="button" class="btn-blue" onclick="csvList=[];alert('Text ကိုယ်တိုင်ရိုက်မည်')">📝 Text ရိုက်မည်</button></div>
-<div class="col"><button type="button" class="btn-gray" onclick="document.getElementById('fIn').click()">📊 CSV ဖိုင်ထည့်မည်</button><input type="file" id="fIn" accept=".csv,.txt" style="display:none" onchange="loadCsv(event)"></div>
+<div class="col"><button type="button" class="btn-blue" onclick="csv=[];alert('Text ရိုက်မည်')">📝 Text ရိုက်မည်</button></div>
+<div class="col"><button type="button" class="btn-gray" onclick="document.getElementById('fi').click()">📊 CSV ဖိုင်ထည့်မည်</button><input type="file" id="fi" accept=".csv,.txt" style="display:none" onchange="rdCsv(event)"></div>
 </div>
 
 <div class="row">
-<div class="col"><label>Voucher Code (QR):</label><input type="text" id="code" value="258654" oninput="drawPreview()"></div>
-<div class="col"><label>QR အရွယ်အစား:</label><input type="number" id="qrSize" value="64" min="32" max="140" oninput="drawPreview()"></div>
+<div class="col"><label>Voucher Code (QR):</label><input type="text" id="cd" value="258654" oninput="draw()"></div>
+<div class="col"><label>QR အရွယ်အစား:</label><input type="number" id="qs" value="64" oninput="draw()"></div>
 </div>
 
-<label>👆 အောက်ပါပုံထဲက QR နှင့် စာသားများကို လက်ဖြင့်ဖိဆွဲပြီး နေရာရွှေ့နိုင်ပါသည်-</label>
+<label>👆 QR နှင့် စာသားများကို လက်ဖြင့်ဖိဆွဲပြီး နေရာရွှေ့နိုင်ပါသည်-</label>
 <div class="canvas-wrap"><canvas id="cv" width="384" height="96"></canvas></div>
-<button type="button" class="btn-gray" style="padding:8px;font-size:13px;margin-bottom:8px" onclick="resetPositions()">🔄 နေရာများ မူလအတိုင်း ပြန်စီမည်</button>
-<button type="button" class="btn-green" onclick="doPrint()">🖨️ PRINT လုပ်မည်</button>
+<button type="button" class="btn-gray" style="padding:8px;font-size:13px;margin-bottom:8px" onclick="rst()">🔄 နေရာများ မူလအတိုင်း ပြန်စီမည်</button>
+<button type="button" class="btn-green" onclick="prn()">🖨️ PRINT လုပ်မည်</button>
 </div>
 
-<script src="qr.js"></script>
-<script src="script.js"></script>
+<script src="bt.js"></script>
+<script src="ui.js"></script>
 </body>
 </html>
