@@ -1,6 +1,5 @@
 /**
- * BT.js - Bluetooth Low Energy Manager for Thermal Printers
- * Handles scanning, connecting, and ESC/POS printing
+ * BT.js - 58mm Bluetooth SPP Printer Manager (Native Bridge + Web Bluetooth fallback)
  */
 
 class BluetoothManager {
@@ -9,220 +8,170 @@ class BluetoothManager {
         this.server = null;
         this.characteristic = null;
         this.isConnected = false;
-        this.scanTimer = null;
-        this.onDeviceFound = null;
+        this.connectedName = "";
+        this.connectedAddress = "";
         this.onConnectionChange = null;
 
-        // Common BLE printer service/characteristic UUIDs
-        this.SERVICE_UUIDS = [
-            '000018f0-0000-1000-8000-00805f9b34fb', // Standard printer service
-            '0000fff0-0000-1000-8000-00805f9b34fb', // Common Chinese printers
-            '0000ffe0-0000-1000-8000-00805f9b34fb', // Another common one
-            '49535343-fe7d-4ae5-8fa9-9fafd205e455', // Some printers
-            '00001101-0000-1000-8000-00805f9b34fb', // SPP over BLE
-        ];
+        // Android Native Bridge ရှိမရှိ စစ်မယ်
+        this.hasNativeBridge = (typeof window.AndroidBT !== 'undefined');
 
+        // BLE UUIDs (BLE printer ဖြစ်ခဲ့ရင် အသုံးပြုရန်)
+        this.SERVICE_UUIDS = [
+            '000018f0-0000-1000-8000-00805f9b34fb',
+            '0000fff0-0000-1000-8000-00805f9b34fb',
+            '0000ffe0-0000-1000-8000-00805f9b34fb',
+            '49535343-fe7d-4ae5-8fa9-9fafd205e455'
+        ];
         this.CHARACTERISTIC_UUIDS = [
-            '00002af1-0000-1000-8000-00805f9b34fb', // Write characteristic
+            '00002af1-0000-1000-8000-00805f9b34fb',
             '0000fff1-0000-1000-8000-00805f9b34fb',
             '0000ffe1-0000-1000-8000-00805f9b34fb',
-            '49535343-1e4d-4bd9-ba61-23c647249616',
-            '00002af0-0000-1000-8000-00805f9b34fb',
+            '49535343-1e4d-4bd9-ba61-23c647249616'
         ];
     }
 
-    /**
-     * Check if Web Bluetooth is available
-     */
     isAvailable() {
-        return navigator.bluetooth !== undefined;
+        return this.hasNativeBridge || navigator.bluetooth !== undefined;
     }
 
     /**
-     * Request a device using Web Bluetooth API
+     * Pair လုပ်ထားသော 58mm Printer စာရင်းရယူရန် (Native APK)
+     */
+    getPairedPrinters() {
+        if (!this.hasNativeBridge) return [];
+        try {
+            const raw = window.AndroidBT.getPairedPrinters();
+            return JSON.parse(raw);
+        } catch (e) {
+            console.error("Paired printers parse error:", e);
+            return [];
+        }
+    }
+
+    /**
+     * Native SPP နဲ့ ချိတ်ဆက်ရန် (58mm Printer အတွက် အဓိကသုံးမည်)
+     */
+    async connectNative(macAddress, deviceName) {
+        if (!this.hasNativeBridge) {
+            throw new Error("Android Native Bridge မရှိပါ။ APK ပြန်လုပ်ရန်လိုအပ်သည်။");
+        }
+        const ok = window.AndroidBT.connect(macAddress);
+        if (!ok) {
+            throw new Error("Printer နှင့် ချိတ်ဆက်၍မရပါ။ Printer ဖွင့်ထားကြောင်းနှင့် Pair လုပ်ထားကြောင်း စစ်ပါ။");
+        }
+        this.isConnected = true;
+        this.connectedAddress = macAddress;
+        this.connectedName = deviceName || "58mm Printer";
+        if (this.onConnectionChange) this.onConnectionChange(true);
+        return true;
+    }
+
+    /**
+     * ခလုတ်နှိပ်လျှင် ခေါ်မည့် Main Function
      */
     async requestDevice() {
-        try {
-            const filters = [];
-
-            // Try accepting all devices first
-            const options = {
-                acceptAllDevices: true,
-                optionalServices: this.SERVICE_UUIDS
-            };
-
-            this.device = await navigator.bluetooth.requestDevice(options);
-
-            console.log('Selected device:', this.device.name, this.device.id);
-
-            if (this.onDeviceFound) {
-                this.onDeviceFound(this.device);
+        if (this.hasNativeBridge) {
+            const printers = this.getPairedPrinters();
+            if (printers.length === 0) {
+                throw new Error("Pair လုပ်ထားသော Bluetooth Printer မတွေ့ပါ။ ဖုန်း Bluetooth Setting တွင် Printer ကို အရင် Pair လုပ်ပါ။");
             }
-
-            return this.device;
-        } catch (error) {
-            console.error('Device selection error:', error);
-            throw error;
+            // ပထမဆုံး Pair ထားတဲ့ Printer ကို ချိတ်မယ် (UI မှာ ရွေးချယ်ခိုင်းလိုပါက ui.js မှာ ပြင်နိုင်သည်)
+            const p = printers[0];
+            await this.connectNative(p.address, p.name);
+            return p;
         }
+
+        // Fallback: BLE Web Bluetooth
+        if (!navigator.bluetooth) {
+            throw new Error("ဤ Device တွင် Bluetooth API မပံ့ပိုးပါ။");
+        }
+        this.device = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices: this.SERVICE_UUIDS
+        });
+        await this.connectBLE();
+        return this.device;
     }
 
-    /**
-     * Connect to the selected device
-     */
-    async connect() {
-        if (!this.device) {
-            throw new Error('No device selected');
-        }
-
-        try {
-            this.server = await this.device.gatt.connect();
-            console.log('GATT connected');
-
-            // Find the write characteristic
-            let foundChar = null;
-
-            for (const serviceUuid of this.SERVICE_UUIDS) {
-                try {
-                    const service = await this.server.getPrimaryService(serviceUuid);
-                    console.log('Found service:', serviceUuid);
-
-                    for (const charUuid of this.CHARACTERISTIC_UUIDS) {
-                        try {
-                            const char = await service.getCharacteristic(charUuid);
-                            console.log('Found characteristic:', charUuid);
-                            foundChar = char;
+    async connectBLE() {
+        if (!this.device) throw new Error("Device မရွေးရသေးပါ");
+        this.server = await this.device.gatt.connect();
+        let found = null;
+        for (const sUuid of this.SERVICE_UUIDS) {
+            try {
+                const service = await this.server.getPrimaryService(sUuid);
+                for (const cUuid of this.CHARACTERISTIC_UUIDS) {
+                    try {
+                        const char = await service.getCharacteristic(cUuid);
+                        if (char.properties.write || char.properties.writeWithoutResponse) {
+                            found = char;
                             break;
-                        } catch (e) {
-                            // Characteristic not found in this service
                         }
-                    }
-
-                    if (foundChar) break;
-                } catch (e) {
-                    // Service not found
+                    } catch (e) {}
                 }
-            }
-
-            if (!foundChar) {
-                // Try to enumerate services dynamically
-                try {
-                    const services = await this.server.getPrimaryServices();
-                    console.log('Available services:', services.map(s => s.uuid));
-
-                    for (const service of services) {
-                        try {
-                            const characteristics = await service.getCharacteristics();
-                            console.log('Service', service.uuid, 'has characteristics:',
-                                characteristics.map(c => c.uuid));
-
-                            for (const char of characteristics) {
-                                if (char.properties.write || char.properties.writeWithoutResponse) {
-                                    foundChar = char;
-                                    console.log('Using writable characteristic:', char.uuid);
-                                    break;
-                                }
-                            }
-                            if (foundChar) break;
-                        } catch (e) {
-                            console.warn('Cannot read characteristics for service:', service.uuid);
-                        }
-                    }
-                } catch (e) {
-                    console.error('Cannot enumerate services:', e);
-                }
-            }
-
-            if (!foundChar) {
-                throw new Error('Cannot find writable characteristic. Printer may not be compatible.');
-            }
-
-            this.characteristic = foundChar;
-            this.isConnected = true;
-
-            // Listen for disconnection
-            this.device.addEventListener('gattserverdisconnected', () => {
-                this.isConnected = false;
-                this.characteristic = null;
-                this.server = null;
-                if (this.onConnectionChange) {
-                    this.onConnectionChange(false);
-                }
-            });
-
-            if (this.onConnectionChange) {
-                this.onConnectionChange(true);
-            }
-
-            return true;
-        } catch (error) {
-            console.error('Connection error:', error);
-            this.isConnected = false;
-            throw error;
+                if (found) break;
+            } catch (e) {}
         }
+        if (!found) throw new Error("Writable Characteristic မတွေ့ပါ");
+        this.characteristic = found;
+        this.isConnected = true;
+        this.connectedName = this.device.name || "BLE Printer";
+        this.device.addEventListener('gattserverdisconnected', () => {
+            this.isConnected = false;
+            if (this.onConnectionChange) this.onConnectionChange(false);
+        });
+        if (this.onConnectionChange) this.onConnectionChange(true);
     }
 
     /**
-     * Disconnect from device
+     * ESC/POS Data (Uint8Array) ပို့ရန်
      */
+    async sendData(data) {
+        if (!this.isConnected) throw new Error("Printer နှင့် မချိတ်ဆက်ရသေးပါ");
+
+        const bytes = (data instanceof Uint8Array) ? data : new Uint8Array(data);
+
+        if (this.hasNativeBridge) {
+            // Uint8Array -> Base64 ပြောင်းပြီး Java သို့ပို့
+            let binary = '';
+            const chunk = 0x8000;
+            for (let i = 0; i < bytes.length; i += chunk) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+            }
+            const b64 = btoa(binary);
+            const ok = window.AndroidBT.printBase64(b64);
+            if (!ok) throw new Error("Print ထုတ်ခြင်း မအောင်မြင်ပါ");
+            return;
+        }
+
+        // BLE Chunked write
+        const MTU = 180;
+        for (let i = 0; i < bytes.length; i += MTU) {
+            const slice = bytes.slice(i, i + MTU);
+            await this.characteristic.writeValue(slice);
+            await new Promise(r => setTimeout(r, 15));
+        }
+    }
+
     disconnect() {
-        if (this.device && this.device.gatt.connected) {
+        if (this.hasNativeBridge) {
+            window.AndroidBT.disconnect();
+        } else if (this.device && this.device.gatt.connected) {
             this.device.gatt.disconnect();
         }
         this.isConnected = false;
         this.characteristic = null;
         this.server = null;
-        if (this.onConnectionChange) {
-            this.onConnectionChange(false);
-        }
+        if (this.onConnectionChange) this.onConnectionChange(false);
     }
 
-    /**
-     * Send data to printer via BLE
-     */
-    async sendData(data) {
-        if (!this.characteristic) {
-            throw new Error('Not connected to printer');
-        }
-
-        // Convert to Uint8Array if needed
-        let buffer;
-        if (data instanceof Uint8Array) {
-            buffer = data;
-        } else if (data instanceof ArrayBuffer) {
-            buffer = new Uint8Array(data);
-        } else {
-            buffer = new Uint8Array(data);
-        }
-
-        // BLE has MTU limits, chunk the data
-        const MTU_SIZE = 180; // Safe MTU size for most BLE printers
-
-        for (let i = 0; i < buffer.length; i += MTU_SIZE) {
-            const chunk = buffer.slice(i, Math.min(i + MTU_SIZE, buffer.length));
-            await this.characteristic.writeValue(chunk);
-            // Small delay between chunks
-            await this.sleep(10);
-        }
-    }
-
-    /**
-     * Sleep helper
-     */
-    sleep(ms) {
-        return new Promise(resolve => setTimeout(resolve, ms));
-    }
-
-    /**
-     * Get connection status
-     */
     getStatus() {
         return {
             isConnected: this.isConnected,
-            deviceName: this.device ? this.device.name : null,
-            deviceId: this.device ? this.device.id : null
+            deviceName: this.connectedName,
+            deviceId: this.connectedAddress
         };
     }
 }
 
-// Export as global
 window.BluetoothManager = BluetoothManager;
