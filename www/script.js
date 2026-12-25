@@ -3,6 +3,17 @@ var cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 var items = { qr: { x: 10, y: 12 }, logo: { x: 86, y: 16 }, wifi: { x: 116, y: 34 }, code: { x: 86, y: 74 } };
 var dragKey = null, offX = 0, offY = 0;
 
+function drawQrOnCanvas(text, x, y, size) {
+    var mat = QRGen.makeQR(text), n = mat.length, cell = size / n;
+    ctx.fillStyle = "#fff"; ctx.fillRect(x, y, size, size);
+    ctx.fillStyle = "#000";
+    for (var r = 0; r < n; r++) {
+        for (var c = 0; c < n; c++) {
+            if (mat[r][c]) ctx.fillRect(Math.round(x + c * cell), Math.round(y + r * cell), Math.ceil(cell), Math.ceil(cell));
+        }
+    }
+}
+
 function getHeightPx() {
     var sel = document.getElementById("sizeSel").value;
     var mm = sel === "custom" ? (parseFloat(document.getElementById("customMm").value) || 15) : parseFloat(sel);
@@ -15,25 +26,13 @@ function changeSize() {
 }
 
 function resetPositions() {
-    var h = getHeightPx();
-    var qS = parseInt(document.getElementById("qrSize").value) || 64;
+    var h = getHeightPx(), qS = parseInt(document.getElementById("qrSize").value) || 64;
     if (qS > h - 12) { qS = h - 12; document.getElementById("qrSize").value = qS; }
     items.qr = { x: 10, y: Math.round((h - qS) / 2) };
     items.logo = { x: qS + 20, y: Math.round(h * 0.16) };
     items.wifi = { x: qS + 50, y: Math.round(h * 0.35) };
     items.code = { x: qS + 20, y: Math.round(h * 0.78) };
     drawPreview();
-}
-
-function makeQrCanvas(text, size, cb) {
-    var box = document.getElementById("qrHidden");
-    box.innerHTML = "";
-    new QRCode(box, { text: String(text), width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
-    setTimeout(function() {
-        var qCv = box.querySelector("canvas");
-        if (qCv) cb(qCv);
-        else { var img = box.querySelector("img"); if (img) img.onload = function() { cb(img); }; }
-    }, 30);
 }
 
 function drawWifiLogo(type, x, y) {
@@ -53,31 +52,26 @@ function drawWifiLogo(type, x, y) {
     }
 }
 
-function renderVoucherToCanvas(wifiTxt, pkgTxt, codeTxt, cb) {
-    var h = getHeightPx();
-    cv.width = 384; cv.height = h;
-    var qS = parseInt(document.getElementById("qrSize").value) || 64;
+function renderVoucher(wifiTxt, pkgTxt, codeTxt) {
+    var h = getHeightPx(), qS = parseInt(document.getElementById("qrSize").value) || 64;
     var logoType = document.getElementById("logoSel").value;
-
-    makeQrCanvas(codeTxt, qS, function(qrImg) {
-        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 384, h);
-        ctx.drawImage(qrImg, items.qr.x, items.qr.y, qS, qS);
-        drawWifiLogo(logoType, items.logo.x, items.logo.y);
-        ctx.fillStyle = "#000"; ctx.font = "bold 20px sans-serif";
-        ctx.fillText(wifiTxt, items.wifi.x, items.wifi.y);
-        ctx.font = "bold 24px sans-serif";
-        ctx.fillText(pkgTxt + ": " + codeTxt, items.code.x, items.code.y);
-        ctx.font = "14px monospace";
-        ctx.fillText("- - - - - - - - - - - - - - - - -", 10, h - 2);
-        if (cb) cb();
-    });
+    cv.width = 384; cv.height = h;
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 384, h);
+    drawQrOnCanvas(codeTxt, items.qr.x, items.qr.y, qS);
+    drawWifiLogo(logoType, items.logo.x, items.logo.y);
+    ctx.fillStyle = "#000"; ctx.font = "bold 20px sans-serif";
+    ctx.fillText(wifiTxt, items.wifi.x, items.wifi.y);
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText(pkgTxt + ": " + codeTxt, items.code.x, items.code.y);
+    ctx.font = "14px monospace";
+    ctx.fillText("- - - - - - - - - - - - - - - - -", 10, h - 2);
 }
 
 function drawPreview() {
-    renderVoucherToCanvas(
+    renderVoucher(
         document.getElementById("wifi").value || "SAN",
         document.getElementById("pkg").value || "1GB",
-        document.getElementById("code").value || "533000"
+        document.getElementById("code").value || "258654"
     );
 }
 
@@ -88,7 +82,7 @@ function getPos(e) {
     return { x: (cx - rect.left) * (cv.width / rect.width), y: (cy - rect.top) * (cv.height / rect.height) };
 }
 
-function startDrag(e) {
+cv.addEventListener("touchstart", function(e) {
     var p = getPos(e), qS = parseInt(document.getElementById("qrSize").value) || 64;
     if (p.x >= items.qr.x && p.x <= items.qr.x + qS && p.y >= items.qr.y && p.y <= items.qr.y + qS) dragKey = "qr";
     else if (Math.abs(p.x - items.logo.x) < 30 && Math.abs(p.y - items.logo.y) < 30) dragKey = "logo";
@@ -96,31 +90,27 @@ function startDrag(e) {
     else dragKey = "code";
     offX = p.x - items[dragKey].x; offY = p.y - items[dragKey].y;
     e.preventDefault();
-}
+}, { passive: false });
 
-function moveDrag(e) {
+cv.addEventListener("touchmove", function(e) {
     if (!dragKey) return;
     var p = getPos(e);
     items[dragKey].x = Math.max(0, Math.min(cv.width - 20, Math.round(p.x - offX)));
     items[dragKey].y = Math.max(10, Math.min(cv.height - 5, Math.round(p.y - offY)));
     drawPreview(); e.preventDefault();
-}
+}, { passive: false });
 
-function endDrag() { dragKey = null; }
-cv.addEventListener("touchstart", startDrag, { passive: false });
-cv.addEventListener("touchmove", moveDrag, { passive: false });
-cv.addEventListener("touchend", endDrag);
+cv.addEventListener("touchend", function() { dragKey = null; });
 
-function canvasToEscPosRaster() {
-    var w = cv.width, h = cv.height, imgData = ctx.getImageData(0, 0, w, h).data;
-    var bpr = w / 8, xL = bpr & 0xFF, xH = (bpr >> 8) & 0xFF, yL = h & 0xFF, yH = (h >> 8) & 0xFF;
-    var bytes = [0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, xL, xH, yL, yH];
+function canvasToRaster() {
+    var w = cv.width, h = cv.height, d = ctx.getImageData(0, 0, w, h).data;
+    var bpr = w / 8, bytes = [0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, bpr & 0xFF, (bpr >> 8) & 0xFF, h & 0xFF, (h >> 8) & 0xFF];
     for (var y = 0; y < h; y++) {
         for (var bx = 0; bx < bpr; bx++) {
             var b = 0;
             for (var bit = 0; bit < 8; bit++) {
                 var px = (y * w + (bx * 8 + bit)) * 4;
-                if ((imgData[px] + imgData[px + 1] + imgData[px + 2]) / 3 < 160) b |= (1 << (7 - bit));
+                if ((d[px] + d[px + 1] + d[px + 2]) / 3 < 160) b |= (1 << (7 - bit));
             }
             bytes.push(b);
         }
@@ -185,39 +175,21 @@ function loadCsv(ev) {
 function doPrint() {
     if (!devConn) { alert("⚠️ Bluetooth Printer ကို အရင်ချိတ်ဆက်ပါ။"); return; }
     var w = document.getElementById("wifi").value || "SAN", p = document.getElementById("pkg").value || "1GB";
-    var list = csvList.length ? csvList : [document.getElementById("code").value || "533000"], idx = 0;
+    var list = csvList.length ? csvList : [document.getElementById("code").value || "258654"], idx = 0;
     function printNext() {
         if (idx >= list.length) {
             bluetoothSerial.write("\n\n", function() { drawPreview(); alert("✅ (" + list.length + ") စောင် Print ထုတ်ပြီးပါပြီ!"); });
             return;
         }
-        renderVoucherToCanvas(w, p, list[idx], function() {
-            var rasterData = canvasToEscPosRaster();
-            bluetoothSerial.write(rasterData.buffer, function() { idx++; setTimeout(printNext, 250); }, function(err) { alert("❌ Print Error: " + err); });
-        });
+        renderVoucher(w, p, list[idx]);
+        var raster = canvasToRaster();
+        bluetoothSerial.write(raster.buffer, function() { idx++; setTimeout(printNext, 250); }, function(err) { alert("❌ Print Error: " + err); });
     }
     printNext();
 }
 
-window.onload = function() { resetPositions(); };
-var devConn = null, csvList = [];
-var cv = document.getElementById("cv"), ctx = cv.getContext("2d");
-var items = { qr: { x: 10, y: 12 }, logo: { x: 86, y: 16 }, wifi: { x: 116, y: 34 }, code: { x: 86, y: 74 } };
-var dragKey = null, offX = 0, offY = 0;
-
-function getHeightPx() {
-    var sel = document.getElementById("sizeSel").value;
-    var mm = sel === "custom" ? (parseFloat(document.getElementById("customMm").value) || 15) : parseFloat(sel);
-    return Math.max(64, Math.round(mm * 8));
-}
-
-function changeSize() {
-    document.getElementById("customBox").style.display = (document.getElementById("sizeSel").value === "custom") ? "block" : "none";
-    resetPositions();
-}
-
-function resetPositions() {
-    var h = getHeightPx();
+resetPositions();
+   var h = getHeightPx();
     var qS = parseInt(document.getElementById("qrSize").value) || 64;
     if (qS > h - 12) { qS = h - 12; document.getElementById("qrSize").value = qS; }
     items.qr = { x: 10, y: Math.round((h - qS) / 2) };
