@@ -1,9 +1,10 @@
-var devConn = null, csvList = [];
+var devConn = null, csvList = new Array();
 var cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 var items = { qr: { x: 10, y: 12 }, logo: { x: 86, y: 16 }, wifi: { x: 116, y: 34 }, code: { x: 86, y: 74 } };
 var dragKey = null, offX = 0, offY = 0;
 
 function drawQrOnCanvas(text, x, y, size) {
+    if (typeof QRGen === "undefined") return;
     var mat = QRGen.makeQR(text), n = mat.length, cell = size / n;
     ctx.fillStyle = "#fff"; ctx.fillRect(x, y, size, size);
     ctx.fillStyle = "#000";
@@ -104,7 +105,8 @@ cv.addEventListener("touchend", function() { dragKey = null; });
 
 function canvasToRaster() {
     var w = cv.width, h = cv.height, d = ctx.getImageData(0, 0, w, h).data;
-    var bpr = w / 8, bytes = [0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, bpr & 0xFF, (bpr >> 8) & 0xFF, h & 0xFF, (h >> 8) & 0xFF];
+    var bpr = w / 8;
+    var bytes = new Array(0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, bpr & 0xFF, (bpr >> 8) & 0xFF, h & 0xFF, (h >> 8) & 0xFF);
     for (var y = 0; y < h; y++) {
         for (var bx = 0; bx < bpr; bx++) {
             var b = 0;
@@ -124,7 +126,7 @@ function scanDevices() {
     if (typeof bluetoothSerial === "undefined") { st.innerHTML = "❌ APK အတွင်း၌သာ Bluetooth အလုပ်လုပ်ပါသည်။"; return; }
     if (window.cordova && cordova.plugins && cordova.plugins.permissions) {
         var p = cordova.plugins.permissions;
-        p.requestPermissions([p.BLUETOOTH_CONNECT, p.BLUETOOTH_SCAN, p.ACCESS_FINE_LOCATION], listBt, listBt);
+        p.requestPermissions(new Array(p.BLUETOOTH_CONNECT, p.BLUETOOTH_SCAN, p.ACCESS_FINE_LOCATION), listBt, listBt);
     } else listBt();
 }
 
@@ -160,7 +162,7 @@ function loadCsv(ev) {
     var f = ev.target.files[0]; if (!f) return;
     var r = new FileReader();
     r.onload = function(e) {
-        var lines = e.target.result.split(/\r?\n/); csvList = [];
+        var lines = e.target.result.split(/\r?\n/); csvList = new Array();
         for (var i = 0; i < lines.length; i++) {
             var c = lines[i].trim().split(","), cd = c[0] ? c[0].replace(/"/g, "").trim() : "";
             if (i === 0 && (cd.toLowerCase().indexOf("code") !== -1 || cd.toLowerCase().indexOf("voucher") !== -1)) continue;
@@ -175,7 +177,7 @@ function loadCsv(ev) {
 function doPrint() {
     if (!devConn) { alert("⚠️ Bluetooth Printer ကို အရင်ချိတ်ဆက်ပါ။"); return; }
     var w = document.getElementById("wifi").value || "SAN", p = document.getElementById("pkg").value || "1GB";
-    var list = csvList.length ? csvList : [document.getElementById("code").value || "258654"], idx = 0;
+    var list = csvList.length ? csvList : new Array(document.getElementById("code").value || "258654"), idx = 0;
     function printNext() {
         if (idx >= list.length) {
             bluetoothSerial.write("\n\n", function() { drawPreview(); alert("✅ (" + list.length + ") စောင် Print ထုတ်ပြီးပါပြီ!"); });
@@ -189,27 +191,7 @@ function doPrint() {
 }
 
 resetPositions();
-, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(x + 12, y + 18, 8, -Math.PI * 0.75, -Math.PI * 0.25); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x + 12, y + 18, 14, -Math.PI * 0.75, -Math.PI * 0.25); ctx.stroke();
-    } else if (type === "circle") {
-        ctx.beginPath(); ctx.arc(x + 12, y + 11, 11, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x + 12, y + 16, 2.5, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(x + 12, y + 16, 7, -Math.PI * 0.75, -Math.PI * 0.25); ctx.stroke();
-    } else if (type === "bars") {
-        ctx.fillRect(x + 2, y + 14, 4, 6); ctx.fillRect(x + 8, y + 10, 4, 10);
-        ctx.fillRect(x + 14, y + 6, 4, 14); ctx.fillRect(x + 20, y + 2, 4, 18);
-    }
-}
-
-function renderVoucherToCanvas(wifiTxt, pkgTxt, codeTxt, cb) {
-    var h = getHeightPx();
-    cv.width = 384; cv.height = h;
-    var qS = parseInt(document.getElementById("qrSize").value) || 64;
-    var logoType = document.getElementById("logoSel").value;
-
-    makeQrCanvas(codeTxt, qS, function(qrImg) {
-        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 384, h);
+4, h);
         ctx.drawImage(qrImg, items.qr.x, items.qr.y, qS, qS);
         drawWifiLogo(logoType, items.logo.x, items.logo.y);
         ctx.fillStyle = "#000"; ctx.font = "bold 20px sans-serif";
