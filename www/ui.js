@@ -1,218 +1,81 @@
 /**
- * ui.js - UI Event Handlers & Application Controller
+ * ui.js - UI Event Handler & Printer Connection
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Initialize Bluetooth Manager
-    const btManager = new window.BluetoothManager();
-    let currentSettings = {};
-    let csvVouchers = [];
+    window.btManager = new BluetoothManager();
+    window.voucherGen = new VoucherPrinterData();
 
-    // DOM Elements
-    const btnConnect = document.getElementById('btnConnect');
-    const connectText = document.getElementById('connectText');
-    const connectIcon = document.getElementById('connectIcon');
-    const deviceList = document.getElementById('deviceList');
-    const connectionStatus = document.getElementById('connectionStatus');
+    const btnBluetooth = document.getElementById('btnBluetooth');
     const btnPrint = document.getElementById('btnPrint');
-    const btnTextInput = document.getElementById('btnTextInput');
-    const btnCSVInput = document.getElementById('btnCSVInput');
-    const textInputSection = document.getElementById('textInputSection');
-    const csvInputSection = document.getElementById('csvInputSection');
-    const csvFile = document.getElementById('csvFile');
-    const csvPreview = document.getElementById('csvPreview');
-    const previewCanvas = document.getElementById('previewCanvas');
-    const paperWidth = document.getElementById('paperWidth');
-    const wifiLogo = document.getElementById('wifiLogo');
-    const wifiName = document.getElementById('wifiName');
-    const packageInfo = document.getElementById('packageInfo');
-    const voucherCode = document.getElementById('voucherCode');
-    const qrSize = document.getElementById('qrSize');
-    const qrSizeCSV = document.getElementById('qrSizeCSV');
-    const printCount = document.getElementById('printCount');
+    const statusText = document.getElementById('btStatus') || { textContent: '' };
 
-    // ==========================================
-    // Bluetooth Connection
-    // ==========================================
-
-    btnConnect.addEventListener('click', async () => {
-        if (btManager.isConnected) {
-            // Disconnect
-            btManager.disconnect();
-            updateConnectionUI(false);
-            return;
-        }
-
-        // Check Web Bluetooth support
-        if (!btManager.isAvailable()) {
-            showStatus('Web Bluetooth မရရှိပါ။ Chrome browser ကို သုံးပါ။', 'error');
-            return;
-        }
-
-        try {
-            // Show loading
-            connectText.textContent = 'ရှာဖွေနေသည်...';
-            connectIcon.innerHTML = '<span class="spinner"></span>';
-            btnConnect.disabled = true;
-
-            // Request device
-            const device = await btManager.requestDevice();
-            showStatus(device.name + ' ရွေးချယ်ပြီးပါပြီ။ ချိတ်ဆက်နေသည်...', 'info');
-
-            // Connect
-            await btManager.connect();
-            updateConnectionUI(true);
-            showStatus('✅ ' + device.name + ' ချိတ်ဆက်ပြီးပါပြီ!', 'success');
-
-        } catch (error) {
-            console.error('Connection failed:', error);
-            if (error.name === 'NotFoundError') {
-                showStatus('Device မရွေးချယ်ပါ', 'info');
-            } else {
-                showStatus('❌ ချိတ်ဆက်မရပါ: ' + error.message, 'error');
-            }
-            resetConnectButton();
-        }
-    });
-
-    function updateConnectionUI(connected) {
+    // Connection အခြေအနေ ပြရန်
+    window.btManager.onConnectionChange = (connected) => {
+        const st = window.btManager.getStatus();
         if (connected) {
-            connectText.textContent = 'Disconnect';
-            connectIcon.textContent = '🔗';
-            btnConnect.classList.add('connected');
-            btnPrint.disabled = false;
+            statusText.textContent = `✅ Connected: ${st.deviceName}`;
+            if (btnBluetooth) btnBluetooth.textContent = `Connected: ${st.deviceName}`;
         } else {
-            resetConnectButton();
-            btnPrint.disabled = true;
+            statusText.textContent = `❌ Not Connected`;
+            if (btnBluetooth) btnBluetooth.textContent = `Bluetooth Printer ရွေးမည်`;
         }
-    }
+    };
 
-    function resetConnectButton() {
-        connectText.textContent = 'Bluetooth Printer ရှာဖွေမည်';
-        connectIcon.textContent = '🔍';
-        btnConnect.classList.remove('connected');
-        btnConnect.disabled = false;
-    }
-
-    function showStatus(message, type) {
-        connectionStatus.textContent = message;
-        connectionStatus.className = 'status ' + type;
-    }
-
-    // ==========================================
-    // Input Mode Toggle
-    // ==========================================
-
-    btnTextInput.addEventListener('click', () => {
-        btnTextInput.classList.add('active');
-        btnCSVInput.classList.remove('active');
-        textInputSection.style.display = 'block';
-        csvInputSection.style.display = 'none';
-        updatePreview();
-    });
-
-    btnCSVInput.addEventListener('click', () => {
-        btnCSVInput.classList.add('active');
-        btnTextInput.classList.remove('active');
-        csvInputSection.style.display = 'block';
-        textInputSection.style.display = 'none';
-    });
-
-    // ==========================================
-    // CSV File Handling
-    // ==========================================
-
-    csvFile.addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = (event) => {
+    // Bluetooth ခလုတ်နှိပ်ရန်
+    if (btnBluetooth) {
+        btnBluetooth.addEventListener('click', async () => {
             try {
-                csvVouchers = parseCSV(event.target.result);
-                csvPreview.innerHTML = `<strong>${csvVouchers.length} vouchers found:</strong><br>` +
-                    csvVouchers.slice(0, 10).map((v, i) =>
-                        `${i + 1}. ${v.code} | ${v.wifiName} | ${v.package}`
-                    ).join('<br>') +
-                    (csvVouchers.length > 10 ? `<br>... and ${csvVouchers.length - 10} more` : '');
+                statusText.textContent = "Scanning / Connecting...";
+                
+                // Native APK ဖြစ်ရင် Pair ထားတဲ့စာရင်း စစ်မယ်
+                if (window.btManager.hasNativeBridge) {
+                    const list = window.btManager.getPairedPrinters();
+                    if (list.length === 0) {
+                        alert("Pair လုပ်ထားသော Printer မရှိပါ။\nဖုန်း Settings > Bluetooth မှာ 58mm Printer ကို အရင် Pair လုပ်ပေးပါ။");
+                        statusText.textContent = "No Paired Printer";
+                        return;
+                    }
+                    await window.btManager.connectNative(list[0].address, list[0].name);
+                } else {
+                    // Browser ပေါ်မှာ စမ်းသပ်ရင် BLE သုံးမယ်
+                    await window.btManager.requestDevice();
+                }
 
-                showStatus(`✅ CSV မှ ${csvVouchers.length} vouchers ရှာတွေ့ပါပြီ`, 'success');
+                // ဖုန်း Permission တောင်းရန်
+                if (window.AndroidBT && window.AndroidBT.requestPermissions) {
+                    window.AndroidBT.requestPermissions();
+                }
+
             } catch (err) {
-                showStatus('❌ CSV ဖတ်မရပါ: ' + err.message, 'error');
+                console.error(err);
+                alert("Bluetooth Error: " + err.message);
+                statusText.textContent = "❌ " + err.message;
             }
-        };
-        reader.readAsText(file);
-    });
-
-    // ==========================================
-    // Live Preview Update
-    // ==========================================
-
-    function getCurrentSettings() {
-        const isCSVMode = btnCSVInput.classList.contains('active');
-
-        return {
-            paperWidth: paperWidth.value,
-            wifiLogoStyle: wifiLogo.value,
-            wifiName: wifiName.value || 'SAN',
-            package: packageInfo.value || '1GB',
-            voucherCode: voucherCode.value || '000000',
-            qrSize: isCSVMode ? parseInt(qrSizeCSV.value) || 6 : parseInt(qrSize.value) || 6,
-            copies: isCSVMode ? parseInt(printCount.value) || 1 : 1,
-            vouchers: isCSVMode && csvVouchers.length > 0 ? csvVouchers : null
-        };
+        });
     }
 
-    function updatePreview() {
-        currentSettings = getCurrentSettings();
-        renderPreview(previewCanvas, currentSettings);
+    // Print ခလုတ်
+    if (btnPrint) {
+        btnPrint.addEventListener('click', async () => {
+            if (!window.btManager.isConnected) {
+                alert("Printer ကို အရင်ချိတ်ဆက်ပါ");
+                return;
+            }
+            try {
+                const wifiName = document.getElementById('wifiName')?.value || 'SAN';
+                const packageName = document.getElementById('packageName')?.value || '1GB';
+                const voucherCode = document.getElementById('voucherCode')?.value || '258654';
+                const qrSize = parseInt(document.getElementById('qrSize')?.value || '6');
+
+                const data = window.voucherGen.generateVoucherData({
+                    wifiName, packageName, voucherCode, qrSize
+                });
+                await window.btManager.sendData(data);
+                alert("Print ထုတ်ပြီးပါပြီ");
+            } catch (err) {
+                alert("Print Error: " + err.message);
+            }
+        });
     }
-
-    // Attach live update listeners
-    [wifiName, packageInfo, voucherCode, qrSize, qrSizeCSV, paperWidth, wifiLogo, printCount].forEach(el => {
-        el.addEventListener('input', updatePreview);
-        el.addEventListener('change', updatePreview);
-    });
-
-    // Initial preview
-    updatePreview();
-
-    // ==========================================
-    // Print Button
-    // ==========================================
-
-    btnPrint.addEventListener('click', async () => {
-        if (!btManager.isConnected) {
-            showStatus('❌ Printer ချိတ်ဆက်ထားခြင်းမရှိပါ', 'error');
-            return;
-        }
-
-        try {
-            btnPrint.disabled = true;
-            btnPrint.textContent = '🖨️ Print နေသည်...';
-
-            currentSettings = getCurrentSettings();
-
-            await printVoucher(btManager, currentSettings);
-
-            showStatus('✅ Print အောင်မြင်ပါပြီ!', 'success');
-
-        } catch (error) {
-            console.error('Print error:', error);
-            showStatus('❌ Print မအောင်မြင်ပါ: ' + error.message, 'error');
-        } finally {
-            btnPrint.disabled = false;
-            btnPrint.textContent = '🖨️ Print ထုတ်မည်';
-        }
-    });
-
-    // ==========================================
-    // Handle page visibility (reconnect on focus)
-    // ==========================================
-
-    document.addEventListener('visibilitychange', () => {
-        if (document.hidden && btManager.isConnected) {
-            // Device might have disconnected while tab was hidden
-        }
-    });
 });
