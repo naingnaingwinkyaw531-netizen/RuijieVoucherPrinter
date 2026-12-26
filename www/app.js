@@ -232,27 +232,26 @@ function rst() {
 function drawQr(txt, x, y, s) {
     try {
         var mat = makeRealQr(txt);
-        var n = 21;
+        var n = mat.length;                 // 21 or 25
         var cell = Math.max(2, Math.floor(s / n));
         var rs = cell * n;
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(x, y, rs + 6, rs + 6);
-        ctx.fillStyle = "#000";
+
+        // quiet zone (white border)
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(x, y, rs + 8, rs + 8);
+
+        ctx.fillStyle = "#000000";
         for (var r = 0; r < n; r++) {
             for (var c = 0; c < n; c++) {
                 if (mat[r][c]) {
-                    ctx.fillRect(x + 3 + c * cell, y + 3 + r * cell, cell, cell);
+                    ctx.fillRect(x + 4 + c * cell, y + 4 + r * cell, cell, cell);
                 }
             }
         }
     } catch (e) {
-        console.log("QR error", e);
-        // fallback box
+        console.log("QR draw error", e);
         ctx.strokeStyle = "#000";
         ctx.strokeRect(x, y, s, s);
-        ctx.fillStyle = "#000";
-        ctx.font = "10px sans-serif";
-        ctx.fillText("QR", x + 10, y + s/2);
     }
 }
 
