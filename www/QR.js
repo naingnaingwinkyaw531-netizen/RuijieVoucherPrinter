@@ -30,7 +30,13 @@ function makeRealQr(txt) {
     for (var k = 0; k < s.length; k++) {
         for (var b2 = 7; b2 >= 0; b2--) bits.push((s.charCodeAt(k) >> b2) & 1);
     }
-    while (bits.length < 152) bits.push(0);
+    for (var z = 0; z < 4 && bits.length < 152; z++) bits.push(0);
+    while (bits.length % 8 !== 0) bits.push(0);
+    var pad = new Array(236, 17), pi = 0;
+    while (bits.length < 152) {
+        var pb = pad[pi % 2]; pi++;
+        for (var b3 = 7; b3 >= 0; b3--) bits.push((pb >> b3) & 1);
+    }
 
     var db = new Array();
     for (var d = 0; d < 19; d++) {
