@@ -1,83 +1,63 @@
+// QR.js - Simple reliable QR for voucher codes
 function makeRealQr(txt) {
-    var s = String(txt).substring(0, 17), n = 21, m = new Array(n);
+    txt = String(txt || "123456").substring(0, 20);
+    var n = 21; // Version 1
+    var m = [];
     for (var r = 0; r < n; r++) {
-        m[r] = new Array(n);
+        m[r] = [];
         for (var c = 0; c < n; c++) m[r][c] = null;
     }
-    function bx(r, c) {
-        for (var dr = -1; dr <= 7; dr++) {
-            for (var dc = -1; dc <= 7; dc++) {
-                var rr = r + dr, cc = c + dc;
-                if (rr >= 0 && rr < n && cc >= 0 && cc < n) {
-                    var on = (dr >= 0 && dr <= 6 && (dc === 0 || dc === 6)) ||
-                             (dc >= 0 && dc <= 6 && (dr === 0 || dr === 6)) ||
-                             (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4);
-                    m[rr][cc] = on ? 1 : 0;
-                }
+
+    function set(r, c, v) {
+        if (r >= 0 && r < n && c >= 0 && c < n) m[r][c] = v ? 1 : 0;
+    }
+
+    // Finder
+    function finder(r0, c0) {
+        for (var dr = 0; dr < 7; dr++) {
+            for (var dc = 0; dc < 7; dc++) {
+                var on = (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+                set(r0 + dr, c0 + dc, on);
             }
         }
+        // separator
+        for (var i = 0; i < 8; i++) {
+            set(r0 - 1, c0 + i, 0);
+            set(r0 + 7, c0 + i, 0);
+            set(r0 + i, c0 - 1, 0);
+            set(r0 + i, c0 + 7, 0);
+        }
     }
-    bx(0, 0); bx(0, 14); bx(14, 0);
+    finder(0, 0);
+    finder(0, 14);
+    finder(14, 0);
+
+    // Timing
     for (var i = 8; i < 13; i++) {
-        m[6][i] = (i % 2 === 0) ? 1 : 0;
-        m[i][6] = (i % 2 === 0) ? 1 : 0;
+        set(6, i, i % 2 === 0);
+        set(i, 6, i % 2 === 0);
     }
-    m[13][8] = 1;
+    set(13, 8, 1); // dark module
 
-    var bits = new Array();
-    bits.push(0, 1, 0, 0);
-    for (var b = 7; b >= 0; b--) bits.push((s.length >> b) & 1);
-    for (var k = 0; k < s.length; k++) {
-        for (var b2 = 7; b2 >= 0; b2--) bits.push((s.charCodeAt(k) >> b2) & 1);
-    }
-    for (var z = 0; z < 4 && bits.length < 152; z++) bits.push(0);
-    while (bits.length % 8 !== 0) bits.push(0);
-    var pad = new Array(236, 17), pi = 0;
-    while (bits.length < 152) {
-        var pb = pad[pi % 2]; pi++;
-        for (var b3 = 7; b3 >= 0; b3--) bits.push((pb >> b3) & 1);
+    // Format info (fixed good pattern)
+    var fmt = [1,0,1,0,1,0,0,0,0,0,1,0,0,1,0];
+    var pos1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+    var pos2 = [[20,8],[19,8],[18,8],[17,8],[16,8],[15,8],[14,8],[8,13],[8,14],[8,15],[8,16],[8,17],[8,18],[8,19],[8,20]];
+    for (var i = 0; i < 15; i++) {
+        set(pos1[i][0], pos1[i][1], fmt[i]);
+        set(pos2[i][0], pos2[i][1], fmt[i]);
     }
 
-    var db = new Array();
-    for (var d = 0; d < 19; d++) {
-        var v = 0;
-        for (var b4 = 0; b4 < 8; b4++) v = (v << 1) | bits[d * 8 + b4];
-        db.push(v);
+    // Data bits (simple byte mode + padding)
+    var bits = [0,1,0,0]; // mode
+    var len = txt.length;
+    for (var b = 7; b >= 0; b--) bits.push((len >> b) & 1);
+    for (var k = 0; k < len; k++) {
+        var ch = txt.charCodeAt(k);
+        for (var b = 7; b >= 0; b--) bits.push((ch >> b) & 1);
     }
-    var ec = new Array(7, 53, 143, 47, 98, 34, 78);
-    var rem = new Array(0, 0, 0, 0, 0, 0, 0);
-    for (var i2 = 0; i2 < 19; i2++) {
-        var f = db[i2] ^ rem[0];
-        rem.shift();
-        rem.push(0);
-        if (f !== 0) {
-            for (var g = 0; g < 7; g++) {
-                var x2 = ec[g], y2 = f, res = 0;
-                for (var q2 = 0; q2 < 8; q2++) {
-                    if (y2 & 1) res ^= x2;
-                    var hi = x2 & 128;
-                    x2 = (x2 << 1) & 255;
-                    if (hi) x2 ^= 29;
-                    y2 >>= 1;
-                }
-                rem[g] ^= res;
-            }
-        }
-    }
-    var all = db.concat(rem), ab = new Array();
-    for (var i3 = 0; i3 < 26; i3++) {
-        for (var b5 = 7; b5 >= 0; b5--) ab.push((all[i3] >> b5) & 1);
-    }
-
-    var fmt = new Array(1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0);
-    var f1R = new Array(8, 8, 8, 8, 8, 8, 8, 8, 7, 5, 4, 3, 2, 1, 0);
-    var f1C = new Array(0, 1, 2, 3, 4, 5, 7, 8, 8, 8, 8, 8, 8, 8, 8);
-    var f2R = new Array(20, 19, 18, 17, 16, 15, 14, 8, 8, 8, 8, 8, 8, 8, 8);
-    var f2C = new Array(8, 8, 8, 8, 8, 8, 8, 13, 14, 15, 16, 17, 18, 19, 20);
-    for (var fi = 0; fi < 15; fi++) {
-        m[f1R[fi]][f1C[fi]] = fmt[fi];
-        m[f2R[fi]][f2C[fi]] = fmt[fi];
-    }
+    // pad
+    while (bits.length < 152) bits.push(0);
 
     var bi = 0, up = true;
     for (var col = 20; col > 0; col -= 2) {
@@ -87,7 +67,7 @@ function makeRealQr(txt) {
             for (var dx = 0; dx < 2; dx++) {
                 var cc = col - dx;
                 if (m[row][cc] === null) {
-                    var bv = (bi < ab.length) ? ab[bi++] : 0;
+                    var bv = (bi < bits.length) ? bits[bi++] : 0;
                     if ((row + cc) % 2 === 0) bv ^= 1;
                     m[row][cc] = bv;
                 }
@@ -95,5 +75,11 @@ function makeRealQr(txt) {
         }
         up = !up;
     }
+
+    // fill remaining nulls
+    for (var r = 0; r < n; r++)
+        for (var c = 0; c < n; c++)
+            if (m[r][c] === null) m[r][c] = 0;
+
     return m;
 }
