@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bluetooth 58mm Printer</title>
 <script src="cordova.js"></script>
-<style>
+    <script src="qr.js"></script>
+    <style>
 body{background:#0b132b;color:#fff;font-family:sans-serif;padding:12px;margin:0}
 .card{background:#1c2541;border-radius:12px;padding:14px;margin-bottom:14px;border:1px solid #3a506b}
 h2{color:#5bc0be;font-size:17px;margin:0 0 10px 0}
@@ -107,33 +108,16 @@ function rst() {
 }
 
 function drawQr(txt, x, y, s) {
-    var n = 21, cell = Math.max(2, Math.floor(s / n));
-    var rs = cell * n, str = String(txt);
-    ctx.fillStyle = "#fff"; ctx.fillRect(x, y, rs + 4, rs + 4);
+    var mat = makeRealQr(txt), n = 21, cell = Math.max(2, Math.floor(s / n));
+    var rs = cell * n;
+    ctx.fillStyle = "#fff"; ctx.fillRect(x, y, rs + 8, rs + 8);
     ctx.fillStyle = "#000";
-    var ox2 = x + 2, oy2 = y + 2;
-    function box(r, c) {
-        ctx.fillRect(ox2 + c*cell, oy2 + r*cell, cell*7, cell);
-        ctx.fillRect(ox2 + c*cell, oy2 + (r+6)*cell, cell*7, cell);
-        ctx.fillRect(ox2 + c*cell, oy2 + r*cell, cell, cell*7);
-        ctx.fillRect(ox2 + (c+6)*cell, oy2 + r*cell, cell, cell*7);
-        ctx.fillRect(ox2 + (c+2)*cell, oy2 + (r+2)*cell, cell*3, cell*3);
-    }
-    box(0,0); box(0,14); box(14,0);
-    for (var i = 8; i < 13; i += 2) {
-        ctx.fillRect(ox2 + i*cell, oy2 + 6*cell, cell, cell);
-        ctx.fillRect(ox2 + 6*cell, oy2 + i*cell, cell, cell);
-    }
-    var hash = 0;
-    for (var j = 0; j < str.length; j++) hash = ((hash << 5) - hash) + str.charCodeAt(j);
     for (var r = 0; r < n; r++) {
         for (var c = 0; c < n; c++) {
-            if ((r < 8 && c < 8) || (r < 8 && c > 12) || (r > 12 && c < 8) || r === 6 || c === 6) continue;
-            if (Math.abs(Math.sin(hash + r * 31 + c * 17)) > 0.52) ctx.fillRect(ox2 + c*cell, oy2 + r*cell, cell, cell);
+            if (mat[r][c]) ctx.fillRect(x + 4 + c * cell, y + 4 + r * cell, cell, cell);
         }
     }
 }
-
 function drawLogo(t, x, y) {
     if (t === "none") return;
     ctx.strokeStyle = "#000"; ctx.fillStyle = "#000"; ctx.lineWidth = 2.5;
@@ -240,7 +224,7 @@ function scanBt() {
             }, function(e) { st.innerHTML = "Error: " + e; });
         }, function() { st.innerHTML = "❌ ဖုန်း Bluetooth ကို အရင်ဖွင့်ပါ။"; });
     }
-
+    
     function connBt(d) {
         var st = document.getElementById("st");
         st.innerHTML = "⏳ " + d.name + " နှင့် ချိတ်ဆက်နေသည်...";
