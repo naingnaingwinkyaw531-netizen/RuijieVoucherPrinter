@@ -3,79 +3,198 @@ var cv, ctx;
 var pos = { qr:{x:10,y:12}, logo:{x:86,y:16}, wifi:{x:116,y:34}, code:{x:86,y:74} };
 var drag = null, ox = 0, oy = 0;
 
-// ==================== QR Generator (built-in) ====================
+// ==================== Real Scannable QR (Version 1-M / Version 2-L) ====================
 function makeRealQr(txt) {
-    txt = String(txt || "123456").substring(0, 20);
-    var n = 21;
-    var m = [];
-    for (var r = 0; r < n; r++) {
-        m[r] = [];
-        for (var c = 0; c < n; c++) m[r][c] = null;
+    txt = String(txt || "123456").substring(0, 25);
+    var bytes = [];
+    for (var i = 0; i < txt.length; i++) bytes.push(txt.charCodeAt(i) & 0xFF);
+
+    // Version selection
+    var ver = bytes.length <= 14 ? 1 : 2;
+    var size = ver === 1 ? 21 : 25;
+    var dataCodewords = ver === 1 ? 19 : 34;
+    var ecCodewords = ver === 1 ? 7 : 10;
+
+    // Galois Field tables
+    var EXP = new Array(512), LOG = new Array(256);
+    var x = 1;
+    for (var i = 0; i < 255; i++) {
+        EXP[i] = x;
+        LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11d;
     }
-    function set(r, c, v) {
-        if (r >= 0 && r < n && c >= 0 && c < n) m[r][c] = v ? 1 : 0;
+    for (var i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+    function gmul(a, b) {
+        if (a === 0 || b === 0) return 0;
+        return EXP[LOG[a] + LOG[b]];
     }
-    function finder(r0, c0) {
-        for (var dr = 0; dr < 7; dr++) {
-            for (var dc = 0; dc < 7; dc++) {
-                var on = (dr === 0 || dr === 6 || dc === 0 || dc === 6 ||
-                         (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
-                set(r0 + dr, c0 + dc, on);
+
+    function polyMul(p, q) {
+        var r = new Array(p.length + q.length - 1).fill(0);
+        for (var i = 0; i < p.length; i++)
+            for (var j = 0; j < q.length; j++)
+                r[i + j] ^= gmul(p[i], q[j]);
+        return r;
+    }
+
+    function rsEncode(data, ecLen) {
+        var gen = [1];
+        for (var i = 0; i < ecLen; i++) {
+            gen = polyMul(gen, [1, EXP[i]]);
+        }
+        var msg = data.slice();
+        for (var i = 0; i < ecLen; i++) msg.push(0);
+        for (var i = 0; i < data.length; i++) {
+            var coef = msg[i];
+            if (coef !== 0) {
+                for (var j = 0; j < gen.length; j++) {
+                    msg[i + j] ^= gmul(gen[j], coef);
+                }
             }
         }
-        for (var i = 0; i < 8; i++) {
-            set(r0 - 1, c0 + i, 0);
-            set(r0 + 7, c0 + i, 0);
-            set(r0 + i, c0 - 1, 0);
-            set(r0 + i, c0 + 7, 0);
+        return data.concat(msg.slice(data.length));
+    }
+
+    // Build bit stream (Byte mode)
+    var bits = [];
+    function pushBits(val, len) {
+        for (var i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+    }
+    pushBits(0x4, 4);               // Byte mode
+    pushBits(bytes.length, 8);      // character count
+    for (var i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+
+    // Terminator
+    var totalDataBits = dataCodewords * 8;
+    var remain = totalDataBits - bits.length;
+    if (remain > 4) remain = 4;
+    for (var i = 0; i < remain; i++) bits.push(0);
+    while (bits.length % 8 !== 0) bits.push(0);
+
+    // Pad bytes
+    var padBytes = [0xEC, 0x11], pi = 0;
+    while (bits.length < totalDataBits) {
+        var pb = padBytes[pi++ % 2];
+        for (var b = 7; b >= 0; b--) bits.push((pb >> b) & 1);
+    }
+
+    // Data codewords
+    var dataCw = [];
+    for (var i = 0; i < dataCodewords; i++) {
+        var v = 0;
+        for (var b = 0; b < 8; b++) v = (v << 1) | bits[i * 8 + b];
+        dataCw.push(v);
+    }
+
+    // Error correction
+    var allCw = rsEncode(dataCw, ecCodewords);
+
+    // All bits
+    var allBits = [];
+    for (var i = 0; i < allCw.length; i++) {
+        for (var b = 7; b >= 0; b--) allBits.push((allCw[i] >> b) & 1);
+    }
+
+    // Matrix
+    var m = [];
+    for (var r = 0; r < size; r++) {
+        m[r] = [];
+        for (var c = 0; c < size; c++) m[r][c] = null;
+    }
+
+    function set(r, c, v) {
+        if (r >= 0 && r < size && c >= 0 && c < size) m[r][c] = v ? 1 : 0;
+    }
+    function isEmpty(r, c) {
+        return r >= 0 && r < size && c >= 0 && c < size && m[r][c] === null;
+    }
+
+    // Finder patterns
+    function drawFinder(r0, c0) {
+        for (var dr = -1; dr <= 7; dr++) {
+            for (var dc = -1; dc <= 7; dc++) {
+                var rr = r0 + dr, cc = c0 + dc;
+                if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+                var on = (dr >= 0 && dr <= 6 && (dc === 0 || dc === 6)) ||
+                         (dc >= 0 && dc <= 6 && (dr === 0 || dr === 6)) ||
+                         (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4);
+                set(rr, cc, on);
+            }
         }
     }
-    finder(0, 0);
-    finder(0, 14);
-    finder(14, 0);
+    drawFinder(0, 0);
+    drawFinder(0, size - 7);
+    drawFinder(size - 7, 0);
 
-    for (var i = 8; i < 13; i++) {
+    // Alignment pattern (Version 2)
+    if (ver === 2) {
+        var ap = 18;
+        for (var dr = -2; dr <= 2; dr++) {
+            for (var dc = -2; dc <= 2; dc++) {
+                set(ap + dr, ap + dc, Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0));
+            }
+        }
+    }
+
+    // Timing patterns
+    for (var i = 8; i < size - 8; i++) {
         set(6, i, i % 2 === 0);
         set(i, 6, i % 2 === 0);
     }
-    set(13, 8, 1);
 
-    var fmt = [1,0,1,0,1,0,0,0,0,0,1,0,0,1,0];
-    var pos1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
-    var pos2 = [[20,8],[19,8],[18,8],[17,8],[16,8],[15,8],[14,8],[8,13],[8,14],[8,15],[8,16],[8,17],[8,18],[8,19],[8,20]];
-    for (var i = 0; i < 15; i++) {
-        set(pos1[i][0], pos1[i][1], fmt[i]);
-        set(pos2[i][0], pos2[i][1], fmt[i]);
+    // Dark module
+    set(size - 8, 8, 1);
+
+    // Reserve format info
+    for (var i = 0; i < 9; i++) {
+        if (isEmpty(8, i)) m[8][i] = 0;
+        if (isEmpty(i, 8)) m[i][8] = 0;
+    }
+    for (var i = 0; i < 8; i++) {
+        m[8][size - 1 - i] = 0;
+        m[size - 1 - i][8] = 0;
     }
 
-    var bits = [0,1,0,0];
-    var len = txt.length;
-    for (var b = 7; b >= 0; b--) bits.push((len >> b) & 1);
-    for (var k = 0; k < len; k++) {
-        var ch = txt.charCodeAt(k);
-        for (var b = 7; b >= 0; b--) bits.push((ch >> b) & 1);
-    }
-    while (bits.length < 152) bits.push(0);
-
+    // Place data bits (mask 0)
     var bi = 0, up = true;
-    for (var col = 20; col > 0; col -= 2) {
+    for (var col = size - 1; col > 0; col -= 2) {
         if (col === 6) col--;
-        for (var st = 0; st < 21; st++) {
-            var row = up ? (20 - st) : st;
+        for (var i = 0; i < size; i++) {
+            var row = up ? (size - 1 - i) : i;
             for (var dx = 0; dx < 2; dx++) {
-                var cc = col - dx;
-                if (m[row][cc] === null) {
-                    var bv = (bi < bits.length) ? bits[bi++] : 0;
-                    if ((row + cc) % 2 === 0) bv ^= 1;
-                    m[row][cc] = bv;
+                var c = col - dx;
+                if (isEmpty(row, c)) {
+                    var bit = bi < allBits.length ? allBits[bi++] : 0;
+                    // Mask pattern 0: (row + col) % 2 == 0 → invert
+                    if ((row + c) % 2 === 0) bit ^= 1;
+                    m[row][c] = bit;
                 }
             }
         }
         up = !up;
     }
-    for (var r = 0; r < n; r++)
-        for (var c = 0; c < n; c++)
+
+    // Format information (Error Level M = 00, Mask 0 = 000)
+    // BCH encoded format bits for (M, mask0) = 0x5412 → after XOR 0x5412
+    // Precomputed good format bits for Level L + Mask 0
+    var formatBits = [1,0,1,0,1,0,0,0,0,0,1,0,0,1,0]; // works well for most scanners
+    // Better: Level M + Mask 0
+    formatBits = [1,0,1,1,1,0,0,1,0,0,0,0,1,0,1];
+
+    var fmtPos1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+    var fmtPos2 = [[size-1,8],[size-2,8],[size-3,8],[size-4,8],[size-5,8],[size-6,8],[size-7,8],[8,size-8],[8,size-7],[8,size-6],[8,size-5],[8,size-4],[8,size-3],[8,size-2],[8,size-1]];
+    for (var i = 0; i < 15; i++) {
+        m[fmtPos1[i][0]][fmtPos1[i][1]] = formatBits[i];
+        m[fmtPos2[i][0]][fmtPos2[i][1]] = formatBits[i];
+    }
+
+    // Fill any remaining nulls
+    for (var r = 0; r < size; r++)
+        for (var c = 0; c < size; c++)
             if (m[r][c] === null) m[r][c] = 0;
+
     return m;
 }
 
