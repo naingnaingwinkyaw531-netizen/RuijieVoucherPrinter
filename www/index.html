@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bluetooth 58mm Printer</title>
 <script src="cordova.js"></script>
-    <script src="qr.js"></script>
-    <style>
+<style>
 body{background:#0b132b;color:#fff;font-family:sans-serif;padding:12px;margin:0}
 .card{background:#1c2541;border-radius:12px;padding:14px;margin-bottom:14px;border:1px solid #3a506b}
 h2{color:#5bc0be;font-size:17px;margin:0 0 10px 0}
@@ -64,13 +63,13 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
 </div>
 
 <div class="row" style="margin-bottom:10px">
-<div class="col"><button type="button" class="btn-blue" onclick="csv=new Array();alert('Text ရိုက်မည်')">📝 Text ရိုက်မည်</button></div>
+<div class="col"><button type="button" class="btn-blue" onclick="csv=[];alert('Text ရိုက်မည်')">📝 Text ရိုက်မည်</button></div>
 <div class="col"><button type="button" class="btn-gray" onclick="document.getElementById('fi').click()">📊 CSV ဖိုင်ထည့်မည်</button><input type="file" id="fi" accept=".csv,.txt" style="display:none" onchange="rdCsv(event)"></div>
 </div>
 
 <div class="row">
-<div class="col"><label>Voucher Code (QR):</label><input type="text" id="cd" value="258654" oninput="draw()"></div>
-<div class="col"><label>QR အရွယ်အစား (px):</label><input type="number" id="qs" value="64" oninput="draw()"></div>
+<div class="col"><label>Voucher Code (QR):</label><input type="text" id="cd" value="256423" oninput="draw()"></div>
+<div class="col"><label>QR အရွယ်အစား (px):</label><input type="number" id="qs" value="63" oninput="draw()"></div>
 </div>
 
 <label>👆 QR နှင့် စာသားများကို လက်ဖြင့်ဖိဆွဲပြီး နေရာရွှေ့နိုင်ပါသည်-</label>
@@ -78,9 +77,8 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
 <button type="button" class="btn-gray" style="padding:8px;font-size:13px;margin-bottom:8px" onclick="rst()">🔄 နေရာများ မူလအတိုင်း ပြန်စီမည်</button>
 <button type="button" class="btn-green" onclick="prn()">🖨️ PRINT လုပ်မည်</button>
 </div>
-
 <script>
-var dev = null, csv = new Array();
+var dev = null, csv = [];
 var cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 var pos = { qr:{x:10,y:12}, logo:{x:86,y:16}, wifi:{x:116,y:34}, code:{x:86,y:74} };
 var drag = null, ox = 0, oy = 0;
@@ -97,8 +95,8 @@ function chSz() {
 }
 
 function rst() {
-    var h = hPx(), q = parseInt(document.getElementById("qs").value) || 64;
-    if (q < 30) { q = 64; document.getElementById("qs").value = 64; }
+    var h = hPx(), q = parseInt(document.getElementById("qs").value) || 63;
+    if (q < 42) { q = 63; document.getElementById("qs").value = 63; }
     if (q > h - 12) { q = h - 12; document.getElementById("qs").value = q; }
     pos.qr = { x:10, y:Math.round((h - q)/2) };
     pos.logo = { x:q + 20, y:Math.round(h * 0.16) };
@@ -108,16 +106,63 @@ function rst() {
 }
 
 function drawQr(txt, x, y, s) {
-    var mat = makeRealQr(txt), n = 21, cell = Math.max(2, Math.floor(s / n));
-    var rs = cell * n;
-    ctx.fillStyle = "#fff"; ctx.fillRect(x, y, rs + 8, rs + 8);
-    ctx.fillStyle = "#000";
-    for (var r = 0; r < n; r++) {
-        for (var c = 0; c < n; c++) {
-            if (mat[r][c]) ctx.fillRect(x + 4 + c * cell, y + 4 + r * cell, cell, cell);
+    var str = String(txt).substring(0, 17), n = 21;
+    var m = [];
+    for (var r = 0; r < n; r++) { m[r] = []; for (var c = 0; c < n; c++) m[r][c] = null; }
+    function bx(r, c) {
+        for (var dr = -1; dr <= 7; dr++) for (var dc = -1; dc <= 7; dc++) {
+            var rr = r + dr, cc = c + dc;
+            if (rr >= 0 && rr < n && cc >= 0 && cc < n)
+                m[rr][cc] = ((dr>=0&&dr<=6&&(dc===0||dc===6))||(dc>=0&&dc<=6&&(dr===0||dr===6))||(dr>=2&&dr<=4&&dc>=2&&dc<=4)) ? 1 : 0;
         }
     }
+    bx(0,0); bx(0,14); bx(14,0);
+    for (var i = 8; i < 13; i++) { m[6][i] = (i%2===0)?1:0; m[i][6] = (i%2===0)?1:0; }
+    m[13][8] = 1;
+
+    var bits =;
+    for (var b = 7; b >= 0; b--) bits.push((str.length >> b) & 1);
+    for (var k = 0; k < str.length; k++) for (var b2 = 7; b2 >= 0; b2--) bits.push((str.charCodeAt(k) >> b2) & 1);
+    while (bits.length < 152) bits.push(0);
+
+    var db = [];
+    for (var d = 0; d < 19; d++) { var v = 0; for (var b4 = 0; b4 < 8; b4++) v = (v << 1) | bits[d*8 + b4]; db.push(v); }
+    var ec = [0x07, 0x35, 0x8F, 0x2F, 0x62, 0x22, 0x4E], rem =;
+    for (var i2 = 0; i2 < 19; i2++) {
+        var f = db[i2] ^ rem[0]; rem.shift(); rem.push(0);
+        if (f) for (var g = 0; g < 7; g++) {
+            var x2 = ec[g], y2 = f, res = 0;
+            for (var q2 = 0; q2 < 8; q2++) { if (y2 & 1) res ^= x2; var hi = x2 & 128; x2 = (x2 << 1) & 255; if (hi) x2 ^= 29; y2 >>= 1; }
+            rem[g] ^= res;
+        }
+    }
+    var all = db.concat(rem), ab = [];
+    for (var i3 = 0; i3 < 26; i3++) for (var b5 = 7; b5 >= 0; b5--) ab.push((all[i3] >> b5) & 1);
+
+    var fmt =;
+    var f1R =, f1C =;
+    var f2R =, f2C =;
+    for (var fi = 0; fi < 15; fi++) { m[f1R[fi]][f1C[fi]] = fmt[fi]; m[f2R[fi]][f2C[fi]] = fmt[fi]; }
+
+    var bi = 0, up = true;
+    for (var col = 20; col > 0; col -= 2) {
+        if (col === 6) col--;
+        for (var st = 0; st < 21; st++) {
+            var row = up ? (20 - st) : st;
+            for (var dx = 0; dx < 2; dx++) {
+                var cc = col - dx;
+                if (m[row][cc] === null) { var bv = (bi < ab.length) ? ab[bi++] : 0; if ((row + cc) % 2 === 0) bv ^= 1; m[row][cc] = bv; }
+            }
+        }
+        up = !up;
+    }
+
+    var cell = Math.max(2, Math.floor(s / n)), rs = cell * n;
+    ctx.fillStyle = "#fff"; ctx.fillRect(x, y, rs + 8, rs + 8);
+    ctx.fillStyle = "#000";
+    for (var r2 = 0; r2 < n; r2++) for (var c2 = 0; c2 < n; c2++) if (m[r2][c2]) ctx.fillRect(x + 4 + c2*cell, y + 4 + r2*cell, cell, cell);
 }
+
 function drawLogo(t, x, y) {
     if (t === "none") return;
     ctx.strokeStyle = "#000"; ctx.fillStyle = "#000"; ctx.lineWidth = 2.5;
@@ -136,7 +181,7 @@ function drawLogo(t, x, y) {
 }
 
 function render(w, p, c) {
-    var h = hPx(), q = parseInt(document.getElementById("qs").value) || 64;
+    var h = hPx(), q = parseInt(document.getElementById("qs").value) || 63;
     cv.width = 384; cv.height = h;
     ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 384, h);
     drawQr(c, pos.qr.x, pos.qr.y, q);
@@ -150,13 +195,13 @@ function render(w, p, c) {
 }
 
 function draw() {
-    render(document.getElementById("wf").value || "SAN", document.getElementById("pk").value || "1GB", document.getElementById("cd").value || "258654");
+    render(document.getElementById("wf").value || "SAN", document.getElementById("pk").value || "1GB", document.getElementById("cd").value || "256423");
 }
 
 cv.addEventListener("touchstart", function(e) {
-    var r = cv.getBoundingClientRect(), t = e.touches.item(0);
+    var r = cv.getBoundingClientRect(), t = e.touches[0];
     var px = (t.clientX - r.left) * (cv.width / r.width), py = (t.clientY - r.top) * (cv.height / r.height);
-    var q = parseInt(document.getElementById("qs").value) || 64;
+    var q = parseInt(document.getElementById("qs").value) || 63;
     if (px >= pos.qr.x && px <= pos.qr.x + q && py >= pos.qr.y && py <= pos.qr.y + q) drag = "qr";
     else if (Math.abs(px - pos.logo.x) < 30 && Math.abs(py - pos.logo.y) < 30) drag = "logo";
     else if (py < cv.height * 0.5 && px > pos.wifi.x - 20) drag = "wifi";
@@ -166,7 +211,7 @@ cv.addEventListener("touchstart", function(e) {
 
 cv.addEventListener("touchmove", function(e) {
     if (!drag) return;
-    var r = cv.getBoundingClientRect(), t = e.touches.item(0);
+    var r = cv.getBoundingClientRect(), t = e.touches[0];
     var px = (t.clientX - r.left) * (cv.width / r.width), py = (t.clientY - r.top) * (cv.height / r.height);
     pos[drag].x = Math.max(0, Math.min(cv.width - 20, Math.round(px - ox)));
     pos[drag].y = Math.max(10, Math.min(cv.height - 5, Math.round(py - oy)));
@@ -177,13 +222,13 @@ cv.addEventListener("touchend", function() { drag = null; });
 
 function toRaster() {
     var w = cv.width, h = cv.height, d = ctx.getImageData(0, 0, w, h).data, bpr = w / 8;
-    var out = new Array(0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, bpr & 255, (bpr >> 8) & 255, h & 255, (h >> 8) & 255);
+    var out = [0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, bpr & 255, (bpr >> 8) & 255, h & 255, (h >> 8) & 255];
     for (var y = 0; y < h; y++) {
         for (var bx = 0; bx < bpr; bx++) {
             var b = 0;
             for (var bit = 0; bit < 8; bit++) {
                 var p = (y * w + (bx * 8 + bit)) * 4;
-                if ((d.item ? d.item(p) : d[p]) < 160) b |= (1 << (7 - bit));
+                if (d[p] < 160) b |= (1 << (7 - bit));
             }
             out.push(b);
         }
@@ -197,95 +242,51 @@ function scanBt() {
     if (typeof bluetoothSerial === "undefined") { st.innerHTML = "❌ APK အတွင်း၌သာ Bluetooth အလုပ်လုပ်ပါသည်။"; return; }
     if (window.cordova && cordova.plugins && cordova.plugins.permissions) {
         var p = cordova.plugins.permissions;
-        p.requestPermissions(new Array(p.BLUETOOTH_CONNECT, p.BLUETOOTH_SCAN, p.ACCESS_FINE_LOCATION), listBt, listBt);
+        p.requestPermissions(["android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN", "android.permission.ACCESS_FINE_LOCATION"], listBt, listBt);
     } else listBt();
 }
 
-    function listBt() {
-        var st = document.getElementById("st"), dl = document.getElementById("dl");
-        dl.innerHTML = "";
-        bluetoothSerial.isEnabled(function() {
-            bluetoothSerial.list(function(devs) {
-                if (!devs.length) {
-                    st.innerHTML = "⚠️ Bluetooth Setting တွင် Printer ကို အရင် Pair လုပ်ပါ။";
-                    return;
-                }
-                st.innerHTML = "ချိတ်ဆက်မည့် Printer ကို နှိပ်ရွေးပါ:";
-                for (var i = 0; i < devs.length; i++) {
-                    (function(d) {
-                        var b = document.createElement("button");
-                        b.type = "button";
-                        b.textContent = "🖨️ " + (d.name || "Printer") + " (" + d.address + ")";
-                        b.style.cssText = "display:block;width:100%;margin:6px 0;padding:12px;background:#e3f2fd;border:1px solid #2196f3;border-radius:8px;text-align:left;font-weight:bold;color:#000";
-                        b.onclick = function() { connBt(d); };
-                        dl.appendChild(b);
-                    })(devs.item ? devs.item(i) : devs.slice(i, i + 1).pop());
-                }
-            }, function(e) { st.innerHTML = "Error: " + e; });
-        }, function() { st.innerHTML = "❌ ဖုန်း Bluetooth ကို အရင်ဖွင့်ပါ။"; });
-    }
-    
-    function connBt(d) {
-        var st = document.getElementById("st");
-        st.innerHTML = "⏳ " + d.name + " နှင့် ချိတ်ဆက်နေသည်...";
-        bluetoothSerial.connect(d.address, function() {
-            dev = d;
-            st.innerHTML = "✅ ချိတ်ဆက်ပြီးပါပြီ: " + d.name;
-            document.getElementById("dl").innerHTML = "";
-        }, function(e) { st.innerHTML = "❌ ချိတ်ဆက်မရပါ: " + e; });
-    }
+function listBt() {
+    var st = document.getElementById("st"), dl = document.getElementById("dl");
+    dl.innerHTML = "";
+    bluetoothSerial.isEnabled(function() {
+        bluetoothSerial.list(function(devs) {
+            if (!devs.length) { st.innerHTML = "⚠️ Bluetooth Setting တွင် Printer ကို အရင် Pair လုပ်ပါ။"; return; }
+            st.innerHTML = "ချိတ်ဆက်မည့် Printer ကို နှိပ်ရွေးပါ:";
+            for (var i = 0; i < devs.length; i++) {
+                (function(d) {
+                    var b = document.createElement("button"); b.type = "button";
+                    b.textContent = "🖨️ " + (d.name || "Printer") + " (" + d.address + ")";
+                    b.style.cssText = "display:block;width:100%;margin:6px 0;padding:12px;background:#e3f2fd;border:1px solid #2196f3;border-radius:8px;text-align:left;font-weight:bold;color:#000";
+                    b.onclick = function() { connBt(d); }; dl.appendChild(b);
+                })(devs[i]);
+            }
+        }, function(e) { st.innerHTML = "Error: " + e; });
+    }, function() { st.innerHTML = "❌ ဖုန်း Bluetooth ကို အရင်ဖွင့်ပါ။"; });
+}
 
-    function rdCsv(ev) {
-        var f = ev.target.files.item(0);
-        if (!f) return;
-        var r = new FileReader();
-        r.onload = function(e) {
-            var lines = e.target.result.split(/\r?\n/);
-            csv = new Array();
-            for (var i = 0; i < lines.length; i++) {
-                var line = lines.slice(i, i + 1).pop().trim();
-                var c = line.split(",");
-                var cd = c.length ? c.shift().replace(/"/g, "").trim() : "";
-                if (i === 0 && (cd.toLowerCase().indexOf("code") !== -1 || cd.toLowerCase().indexOf("voucher") !== -1)) continue;
-                if (cd) csv.push(cd);
-            }
-            if (csv.length) {
-                document.getElementById("cd").value = csv.slice(0, 1).pop();
-                draw();
-                alert("✅ Voucher (" + csv.length + ") ခု ဖတ်ပြီးပါပြီ။");
-            } else {
-                alert("⚠️ CSV ထဲတွင် Code မတွေ့ပါ။");
-            }
-        };
-        r.readAsText(f);
-    }
+function connBt(d) {
+    var st = document.getElementById("st");
+    st.innerHTML = "⏳ " + d.name + " နှင့် ချိတ်ဆက်နေသည်...";
+    bluetoothSerial.connect(d.address, function() {
+        dev = d; st.innerHTML = "✅ ချိတ်ဆက်ပြီးပါပြီ: " + d.name;
+        document.getElementById("dl").innerHTML = "";
+    }, function(e) { st.innerHTML = "❌ ချိတ်ဆက်မရပါ: " + e; });
+}
 
-    function prn() {
-        if (!dev) { alert("⚠️ Bluetooth Printer ကို အရင်ချိတ်ဆက်ပါ။"); return; }
-        var w = document.getElementById("wf").value || "SAN";
-        var p = document.getElementById("pk").value || "1GB";
-        var list = csv.length ? csv : new Array(document.getElementById("cd").value || "258654");
-        var idx = 0;
-        function next() {
-            if (idx >= list.length) {
-                bluetoothSerial.write("\n\n", function() {
-                    draw();
-                    alert("✅ (" + list.length + ") စောင် Print ထုတ်ပြီးပါပြီ!");
-                });
-                return;
-            }
-            var curCode = list.slice(idx, idx + 1).pop();
-            render(w, p, curCode);
-            var raster = toRaster();
-            bluetoothSerial.write(raster.buffer, function() {
-                idx++;
-                setTimeout(next, 250);
-            }, function(err) { alert("❌ Print Error: " + err); });
+function rdCsv(ev) {
+    var f = ev.target.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function(e) {
+        var lines = e.target.result.split(/\r?\n/); csv = [];
+        for (var i = 0; i < lines.length; i++) {
+            var c = lines[i].trim().split(","), cd = c[0] ? c[0].replace(/"/g, "").trim() : "";
+            if (i === 0 && (cd.toLowerCase().indexOf("code") !== -1 || cd.toLowerCase().indexOf("voucher") !== -1)) continue;
+            if (cd) csv.push(cd);
         }
-        next();
-    }
+        if (csv.length) { document.getElementById("cd").value = csv[0]; draw(); alert("✅ Voucher (" + csv.length + ") ခု ဖတ်ပြီးပါပြီ။"); }
+        else alert("⚠️ CSV ထဲတွင် Code မတွေ့ပါ။");
+    };
+    r.readAsText(f);
+}
 
-    rst();
-</script>
-</body>
-</html>
