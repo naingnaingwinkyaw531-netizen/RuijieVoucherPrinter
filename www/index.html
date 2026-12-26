@@ -21,7 +21,19 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
 </style>
 </head>
 <body>
-
+<div class="row">
+  <div class="col">
+    <label>စိတ်ကြိုက် စာသား (Custom Text):</label>
+    <input type="text" id="customTxt" value="Thank You" oninput="draw()">
+  </div>
+  <div class="col">
+    <label>Custom Text ပြမလား:</label>
+    <select id="showCustom" onchange="draw()">
+      <option value="1">ပြမည်</option>
+      <option value="0">မပြပါ</option>
+    </select>
+  </div>
+</div>
 <div class="card">
 <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
 <button type="button" class="btn-blue" onclick="scanBt()">🔵 Bluetooth Printer ရှာဖွေမည်</button>
