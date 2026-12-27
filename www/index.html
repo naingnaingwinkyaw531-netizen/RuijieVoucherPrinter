@@ -2,93 +2,170 @@
 <html lang="my">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Bluetooth 58mm Printer</title>
-<script src="cordova.js"></script>
 <style>
 body{background:#0b132b;color:#fff;font-family:sans-serif;padding:12px;margin:0}
 .card{background:#1c2541;border-radius:12px;padding:14px;margin-bottom:14px;border:1px solid #3a506b}
-h2{color:#5bc0be;font-size:17px;margin:0 0 10px 0}
-label{display:block;font-size:13px;margin-bottom:4px;color:#e0fbfc}
-input,select{width:100%;padding:10px;border-radius:8px;border:none;font-size:15px;box-sizing:border-box;margin-bottom:10px;background:#fff;color:#000}
+h2{color:#5bc0be;font-size:16px;margin:0 0 10px 0}
+label{display:block;font-size:12px;margin-bottom:4px;color:#e0fbfc}
+input,select{width:100%;padding:9px;border-radius:8px;border:none;font-size:14px;box-sizing:border-box;margin-bottom:8px;background:#fff;color:#000}
 .row{display:flex;gap:8px}
 .col{flex:1}
-.btn-blue{width:100%;padding:12px;background:#1976d2;color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:bold}
-.btn-gray{width:100%;padding:12px;background:#5c6b73;color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:bold}
-.btn-green{width:100%;padding:15px;background:#2e7d32;color:#fff;border:none;border-radius:8px;font-size:18px;font-weight:bold;margin-top:10px}
-.canvas-wrap{background:#e0e0e0;padding:10px;border-radius:8px;text-align:center;margin-bottom:10px}
+.btn-blue{width:100%;padding:12px;background:#1976d2;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:bold;margin-top:4px}
+.btn-gray{width:100%;padding:10px;background:#5c6b73;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:bold}
+.btn-green{width:100%;padding:15px;background:#2e7d32;color:#fff;border:none;border-radius:8px;font-size:17px;font-weight:bold;margin-top:10px}
+.canvas-wrap{background:#e0e0e0;padding:10px;border-radius:8px;text-align:center;margin:8px 0}
 canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
 </style>
 </head>
 <body>
-<div class="row">
-  <div class="col">
-    <label>စိတ်ကြိုက် စာသား (Custom Text):</label>
-    <input type="text" id="customTxt" value="Thank You" oninput="draw()">
-  </div>
-  <div class="col">
-    <label>Custom Text ပြမလား:</label>
-    <select id="showCustom" onchange="draw()">
-      <option value="1">ပြမည်</option>
-      <option value="0">မပြပါ</option>
-    </select>
-  </div>
-</div>
+
+<!-- 1. Bluetooth -->
 <div class="card">
-<h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
-<button type="button" class="btn-blue" onclick="scanBt()">🔵 Bluetooth Printer ရှာဖွေမည်</button>
-<div id="st" style="margin-top:8px;font-size:14px"></div>
-<div id="dl" style="margin-top:8px"></div>
+  <h2>1. Bluetooth 58mm Printer ချိတ်ဆက်ရန်</h2>
+  <button type="button" class="btn-blue" onclick="scanBt()">🔵 Bluetooth Printer ရှာဖွေမည်</button>
+  <div id="st" style="margin-top:8px;font-size:13px"></div>
+  <div id="dl" style="margin-top:8px"></div>
 </div>
 
+<!-- 2. Design -->
 <div class="card">
-<h2>2. စာရွက်အရွယ်အစား နှင့် ဒီဇိုင်း ရွေးချယ်ရန်</h2>
-<div class="row">
-<div class="col">
-<label>စာရွက်ဆိုဒ် (48mm × အနံ):</label>
-<select id="sz" onchange="chSz()">
-<option value="10">48mm × 10mm</option>
-<option value="11">48mm × 11mm</option>
-<option value="12" selected>48mm × 12mm</option>
-<option value="20">48mm × 20mm</option>
-<option value="custom">Custom (စိတ်ကြိုက်)</option>
-</select>
-</div>
-<div class="col" id="cBox" style="display:none">
-<label>အနံ (mm):</label>
-<input type="number" id="cMm" value="15" oninput="draw()">
-</div>
-<div class="col">
-<label>Wi-Fi Logo ဒီဇိုင်း:</label>
-<select id="lg" onchange="draw()">
-<option value="wave">1. Classic Wave</option>
-<option value="circle">2. Modern Circle</option>
-<option value="bars">3. Signal Bars</option>
-<option value="none">❌ Logo မထည့်</option>
-</select>
-</div>
+  <h2>2. စာရွက်အရွယ်အစား နှင့် ဒီဇိုင်း ရွေးချယ်ရန်</h2>
+
+  <div class="row">
+    <div class="col">
+      <label>စာရွက်ဆိုဒ် (48mm × အနံ):</label>
+      <select id="sz" onchange="chSz()">
+        <option value="10">48mm × 10mm</option>
+        <option value="11">48mm × 11mm</option>
+        <option value="12" selected>48mm × 12mm</option>
+        <option value="20">48mm × 20mm</option>
+        <option value="custom">Custom (စိတ်ကြိုက်)</option>
+      </select>
+    </div>
+    <div class="col" id="cBox" style="display:none">
+      <label>အနံ (mm):</label>
+      <input type="number" id="cMm" value="15" oninput="draw()">
+    </div>
+    <div class="col">
+      <label>Wi-Fi Logo ဒီဇိုင်း:</label>
+      <select id="lg" onchange="draw()">
+        <option value="wave">1. Classic Wave</option>
+        <option value="circle">2. Modern Circle</option>
+        <option value="bars">3. Signal Bars</option>
+        <option value="none">❌ Logo မထည့်</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col">
+      <label>Wi-Fi နာမည်:</label>
+      <input type="text" id="wf" value="SAN" oninput="draw()">
+    </div>
+    <div class="col">
+      <label>Package:</label>
+      <input type="text" id="pk" value="1GB" oninput="draw()">
+    </div>
+  </div>
+
+  <div class="row" style="margin-bottom:8px">
+    <div class="col">
+      <button type="button" class="btn-blue" onclick="csv=[];alert('Text mode')">📝 Text ရိုက်မည်</button>
+    </div>
+    <div class="col">
+      <button type="button" class="btn-gray" onclick="document.getElementById('fi').click()">📊 CSV ဖိုင်ထည့်မည်</button>
+      <input type="file" id="fi" accept=".csv,.txt" style="display:none" onchange="rdCsv(event)">
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col">
+      <label>Voucher Code (QR):</label>
+      <input type="text" id="cd" value="256423" oninput="draw()">
+    </div>
+    <div class="col">
+      <label>QR အရွယ်အစား (px):</label>
+      <input type="number" id="qs" value="75" oninput="draw()">
+    </div>
+  </div>
+
+  <!-- Custom Text -->
+  <div class="row">
+    <div class="col">
+      <label>စိတ်ကြိုက် စာသား (Custom Text):</label>
+      <input type="text" id="customTxt" value="Thank You" oninput="draw()">
+    </div>
+    <div class="col">
+      <label>Custom Text ပြမလား:</label>
+      <select id="showCustom" onchange="draw()">
+        <option value="1">ပြမည်</option>
+        <option value="0">မပြပါ</option>
+      </select>
+    </div>
+  </div>
+
+  <label style="margin-top:6px">👆 QR နှင့် စာသားများကို လက်ဖြင့်ဖိဆွဲပြီး နေရာရွှေ့နိုင်ပါသည်</label>
+  <div class="canvas-wrap">
+    <canvas id="cv" width="384" height="96"></canvas>
+  </div>
+
+  <button type="button" class="btn-gray" onclick="rst()" style="margin-bottom:8px">🔄 နေရာများ မူလအတိုင်း ပြန်စီမည်</button>
 </div>
 
-<div class="row">
-<div class="col"><label>Wi-Fi နာမည်:</label><input type="text" id="wf" value="SAN" oninput="draw()"></div>
-<div class="col"><label>Package:</label><input type="text" id="pk" value="1GB" oninput="draw()"></div>
+<!-- 3. Print Settings (Open Label style) -->
+<div class="card">
+  <h2>3. Print Settings</h2>
+
+  <div class="row">
+    <div class="col">
+      <label>Paper Type:</label>
+      <select id="paperType">
+        <option value="conti" selected>Continuous (Conti)</option>
+        <option value="gap">Gap</option>
+      </select>
+    </div>
+    <div class="col">
+      <label>Cut Mode:</label>
+      <select id="cutMode">
+        <option value="1" selected>Cut after printing</option>
+        <option value="0">No cut</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col">
+      <label>X Offset (mm):</label>
+      <input type="number" id="xOffset" value="0" step="0.5" min="-5" max="5" oninput="draw()">
+    </div>
+    <div class="col">
+      <label>Y Offset (mm):</label>
+      <input type="number" id="yOffset" value="0" step="0.5" min="-5" max="5" oninput="draw()">
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col">
+      <label>Print Density:</label>
+      <select id="density">
+        <option value="0">Light</option>
+        <option value="1" selected>Normal</option>
+        <option value="2">Dark</option>
+      </select>
+    </div>
+    <div class="col">
+      <label>DPI:</label>
+      <select id="dpi" disabled>
+        <option value="203" selected>203 DPI</option>
+      </select>
+    </div>
+  </div>
 </div>
 
-<div class="row" style="margin-bottom:10px">
-<div class="col"><button type="button" class="btn-blue" onclick="csv=new Array();alert('Text ရိုက်မည်')">📝 Text ရိုက်မည်</button></div>
-<div class="col"><button type="button" class="btn-gray" onclick="document.getElementById('fi').click()">📊 CSV ဖိုင်ထည့်မည်</button><input type="file" id="fi" accept=".csv,.txt" style="display:none" onchange="rdCsv(event)"></div>
-</div>
-
-<div class="row">
-<div class="col"><label>Voucher Code (QR):</label><input type="text" id="cd" value="256423" oninput="draw()"></div>
-<div class="col"><label>QR အရွယ်အစား (px):</label><input type="number" id="qs" value="63" oninput="draw()"></div>
-</div>
-
-<label>👆 QR နှင့် စာသားများကို လက်ဖြင့်ဖိဆွဲပြီး နေရာရွှေ့နိုင်ပါသည်-</label>
-<div class="canvas-wrap"><canvas id="cv" width="384" height="96"></canvas></div>
-<button type="button" class="btn-gray" style="padding:8px;font-size:13px;margin-bottom:8px" onclick="rst()">🔄 နေရာများ မူလအတိုင်း ပြန်စီမည်</button>
+<!-- PRINT BUTTON -->
 <button type="button" class="btn-green" onclick="prn()">🖨️ PRINT လုပ်မည်</button>
-</div>
 
 <script src="cordova.js"></script>
 <script src="app.js"></script>
