@@ -1,21 +1,20 @@
 var dev = null, csv = [];
 var cv, ctx;
 var pos = {
-    qr:   {x:8,  y:10},
-    logo: {x:95, y:12},
-    wifi: {x:95, y:38},
-    code: {x:95, y:62},
-    custom: {x:95, y:82}
+    qr:     { x: 8,  y: 10 },
+    logo:   { x: 95, y: 12 },
+    wifi:   { x: 95, y: 38 },
+    code:   { x: 95, y: 62 },
+    custom: { x: 95, y: 82 }
 };
 var drag = null, ox = 0, oy = 0;
 
-// ==================== WORKING QR (Version 1-L) ====================
+// ==================== QR Generator (Version 1-L) ====================
 function makeRealQr(text) {
     text = String(text || "123456").substring(0, 16);
 
-    // GF(256)
     var EXP = new Array(512), LOG = new Array(256);
-    (function() {
+    (function () {
         var x = 1;
         for (var i = 0; i < 255; i++) {
             EXP[i] = x; LOG[x] = i;
@@ -31,7 +30,6 @@ function makeRealQr(text) {
     }
 
     function rsEncode(data, ecLen) {
-        // generator polynomial
         var gen = [1];
         for (var i = 0; i < ecLen; i++) {
             var ng = new Array(gen.length + 1).fill(0);
@@ -53,13 +51,12 @@ function makeRealQr(text) {
         return data.concat(msg.slice(data.length));
     }
 
-    // Byte mode, Version 1-L (19 data + 7 EC)
     var dataCap = 19, ecLen = 7;
     var bits = [];
     function push(v, len) {
         for (var i = len - 1; i >= 0; i--) bits.push((v >> i) & 1);
     }
-    push(0b0100, 4);          // Byte mode
+    push(0b0100, 4);
     push(text.length, 8);
     for (var i = 0; i < text.length; i++) push(text.charCodeAt(i), 8);
 
@@ -81,7 +78,6 @@ function makeRealQr(text) {
     }
     var codewords = rsEncode(dataCw, ecLen);
 
-    // Matrix 21x21
     var size = 21;
     var m = [];
     for (var r = 0; r < size; r++) {
@@ -92,7 +88,6 @@ function makeRealQr(text) {
         if (r >= 0 && r < size && c >= 0 && c < size) m[r][c] = v ? 1 : 0;
     }
 
-    // Finder
     function finder(r0, c0) {
         for (var dr = -1; dr <= 7; dr++) {
             for (var dc = -1; dc <= 7; dc++) {
@@ -107,14 +102,12 @@ function makeRealQr(text) {
     }
     finder(0, 0); finder(0, 14); finder(14, 0);
 
-    // Timing
     for (var i = 8; i <= 12; i++) {
         set(6, i, i % 2 === 0);
         set(i, 6, i % 2 === 0);
     }
-    set(13, 8, 1); // dark module
+    set(13, 8, 1);
 
-    // Reserve format
     for (var i = 0; i <= 8; i++) {
         if (m[8][i] === null) m[8][i] = 0;
         if (m[i][8] === null) m[i][8] = 0;
@@ -124,7 +117,6 @@ function makeRealQr(text) {
         m[size - 1 - i][8] = 0;
     }
 
-    // Data bits
     var allBits = [];
     for (var i = 0; i < codewords.length; i++)
         for (var b = 7; b >= 0; b--) allBits.push((codewords[i] >> b) & 1);
@@ -138,7 +130,7 @@ function makeRealQr(text) {
                 var c = col - d;
                 if (m[row][c] === null) {
                     var bit = bi < allBits.length ? allBits[bi++] : 0;
-                    if (((row + c) & 1) === 0) bit ^= 1; // mask 0
+                    if (((row + c) & 1) === 0) bit ^= 1;
                     m[row][c] = bit;
                 }
             }
@@ -146,7 +138,6 @@ function makeRealQr(text) {
         up = !up;
     }
 
-    // Format info Level L + Mask 0 → 0x77C4
     var fmt = [1,1,1,0,1,1,1,1,1,0,0,0,1,0,0];
     var f1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
     var f2 = [[20,8],[19,8],[18,8],[17,8],[16,8],[15,8],[14,8],[8,13],[8,14],[8,15],[8,16],[8,17],[8,18],[8,19],[8,20]];
@@ -162,7 +153,7 @@ function makeRealQr(text) {
     return m;
 }
 
-// ==================== Drawing ====================
+// ==================== Init ====================
 function init() {
     cv = document.getElementById("cv");
     if (!cv) return;
@@ -185,8 +176,8 @@ function chSz() {
 function rst() {
     if (!cv) return;
     var h = hPx();
-    var q = parseInt(document.getElementById("qs").value) || 70;
-    if (q < 50) q = 70;
+    var q = parseInt(document.getElementById("qs").value) || 75;
+    if (q < 50) q = 75;
     if (q > h - 8) q = h - 8;
     document.getElementById("qs").value = q;
 
@@ -198,17 +189,15 @@ function rst() {
     draw();
 }
 
+// ==================== Draw ====================
 function drawQr(txt, x, y, s) {
     try {
         var mat = makeRealQr(txt);
         var n = mat.length;
         var cell = Math.max(2, Math.floor(s / n));
         var rs = cell * n;
-
-        // quiet zone
         ctx.fillStyle = "#fff";
         ctx.fillRect(x, y, rs + 8, rs + 8);
-
         ctx.fillStyle = "#000";
         for (var r = 0; r < n; r++) {
             for (var c = 0; c < n; c++) {
@@ -247,39 +236,36 @@ function drawLogo(t, x, y) {
 function render(w, p, c) {
     if (!cv || !ctx) return;
     var h = hPx();
-    var q = parseInt(document.getElementById("qs").value) || 70;
+    var q = parseInt(document.getElementById("qs").value) || 75;
     cv.width = 384;
     cv.height = h;
 
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, 384, h);
 
-    // QR
-    drawQr(c, pos.qr.x, pos.qr.y, q);
+    // Offset (Open Label style)
+    var xOff = (parseFloat(document.getElementById("xOffset") && document.getElementById("xOffset").value) || 0) * 8;
+    var yOff = (parseFloat(document.getElementById("yOffset") && document.getElementById("yOffset").value) || 0) * 8;
 
-    // Logo
-    drawLogo(document.getElementById("lg").value, pos.logo.x, pos.logo.y);
+    drawQr(c, pos.qr.x + xOff, pos.qr.y + yOff, q);
+    drawLogo(document.getElementById("lg").value, pos.logo.x + xOff, pos.logo.y + yOff);
 
     ctx.fillStyle = "#000000";
     ctx.textBaseline = "middle";
 
-    // WiFi name
     ctx.font = "bold 17px sans-serif";
-    ctx.fillText(w, pos.wifi.x, pos.wifi.y);
+    ctx.fillText(w, pos.wifi.x + xOff, pos.wifi.y + yOff);
 
-    // Package + Code
     ctx.font = "bold 20px monospace";
-    ctx.fillText(p + "  " + c, pos.code.x, pos.code.y);
+    ctx.fillText(p + "  " + c, pos.code.x + xOff, pos.code.y + yOff);
 
-    // Custom text
     var showCustom = document.getElementById("showCustom");
     var customTxt = document.getElementById("customTxt");
     if (showCustom && showCustom.value === "1" && customTxt && customTxt.value) {
         ctx.font = "14px sans-serif";
-        ctx.fillText(customTxt.value, pos.custom.x, pos.custom.y);
+        ctx.fillText(customTxt.value, pos.custom.x + xOff, pos.custom.y + yOff);
     }
 
-    // cut line
     ctx.font = "11px monospace";
     ctx.fillText("- - - - - - - - - - - - - - - - - -", 6, h - 3);
 }
@@ -296,12 +282,12 @@ function draw() {
 function setupTouch() {
     if (!cv) return;
 
-    cv.addEventListener("touchstart", function(e) {
+    cv.addEventListener("touchstart", function (e) {
         var r = cv.getBoundingClientRect();
         var t = e.touches[0];
         var px = (t.clientX - r.left) * (cv.width / r.width);
         var py = (t.clientY - r.top) * (cv.height / r.height);
-        var q = parseInt(document.getElementById("qs").value) || 70;
+        var q = parseInt(document.getElementById("qs").value) || 75;
 
         if (px >= pos.qr.x && px <= pos.qr.x + q + 8 && py >= pos.qr.y && py <= pos.qr.y + q + 8) {
             drag = "qr";
@@ -317,9 +303,9 @@ function setupTouch() {
         ox = px - pos[drag].x;
         oy = py - pos[drag].y;
         e.preventDefault();
-    }, {passive: false});
+    }, { passive: false });
 
-    cv.addEventListener("touchmove", function(e) {
+    cv.addEventListener("touchmove", function (e) {
         if (!drag) return;
         var r = cv.getBoundingClientRect();
         var t = e.touches[0];
@@ -329,18 +315,34 @@ function setupTouch() {
         pos[drag].y = Math.max(6, Math.min(cv.height - 6, Math.round(py - oy)));
         draw();
         e.preventDefault();
-    }, {passive: false});
+    }, { passive: false });
 
-    cv.addEventListener("touchend", function() { drag = null; });
+    cv.addEventListener("touchend", function () { drag = null; });
 }
 
-// ==================== ESC/POS ====================
+// ==================== ESC/POS (Open Label style) ====================
 function toRaster() {
-    var w = cv.width, h = cv.height;
+    var w = cv.width;
+    var h = cv.height;
     var d = ctx.getImageData(0, 0, w, h).data;
     var bpr = Math.ceil(w / 8);
-    var out = [0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00,
-               bpr & 255, (bpr >> 8) & 255, h & 255, (h >> 8) & 255];
+
+    // Density
+    var densEl = document.getElementById("density");
+    var density = densEl ? parseInt(densEl.value) : 1;
+    var threshold = density === 0 ? 180 : (density === 2 ? 100 : 140);
+
+    var out = [];
+
+    // Init
+    out.push(0x1B, 0x40);          // ESC @
+    out.push(0x1B, 0x33, 0x00);    // ESC 3 0  (line spacing 0 - continuous အတွက် အရေးကြီး)
+
+    // Raster GS v 0
+    out.push(0x1D, 0x76, 0x30, 0x00);
+    out.push(bpr & 0xFF, (bpr >> 8) & 0xFF);
+    out.push(h & 0xFF, (h >> 8) & 0xFF);
+
     for (var y = 0; y < h; y++) {
         for (var bx = 0; bx < bpr; bx++) {
             var b = 0;
@@ -348,17 +350,27 @@ function toRaster() {
                 var x = bx * 8 + bit;
                 if (x < w) {
                     var p = (y * w + x) * 4;
-                    if (d[p] < 150) b |= (0x80 >> bit);
+                    if (d[p] < threshold) b |= (0x80 >> bit);
                 }
             }
             out.push(b);
         }
     }
-    out.push(0x1B, 0x64, 0x02, 0x1D, 0x56, 0x00); // feed + cut
+
+    // Feed
+    out.push(0x1B, 0x64, 0x02);
+
+    // Cut
+    var cutEl = document.getElementById("cutMode");
+    var cutMode = cutEl ? cutEl.value : "1";
+    if (cutMode === "1") {
+        out.push(0x1D, 0x56, 0x00);  // full cut
+    }
+
     return new Uint8Array(out);
 }
 
-// ==================== Bluetooth (same as before) ====================
+// ==================== Bluetooth ====================
 function scanBt() {
     var st = document.getElementById("st");
     st.innerHTML = "⏳ ရှာဖွေနေပါသည်...";
@@ -372,48 +384,51 @@ function scanBt() {
             ["android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN", "android.permission.ACCESS_FINE_LOCATION"],
             listBt, listBt
         );
-    } else listBt();
+    } else {
+        listBt();
+    }
 }
 
 function listBt() {
-    var st = document.getElementById("st"), dl = document.getElementById("dl");
+    var st = document.getElementById("st");
+    var dl = document.getElementById("dl");
     dl.innerHTML = "";
-    bluetoothSerial.isEnabled(function() {
-        bluetoothSerial.list(function(devs) {
+    bluetoothSerial.isEnabled(function () {
+        bluetoothSerial.list(function (devs) {
             if (!devs || !devs.length) {
                 st.innerHTML = "⚠️ Bluetooth Setting တွင် Printer ကို အရင် Pair လုပ်ပါ။";
                 return;
             }
             st.innerHTML = "ချိတ်ဆက်မည့် Printer ကို နှိပ်ရွေးပါ:";
             for (var i = 0; i < devs.length; i++) {
-                (function(d) {
+                (function (d) {
                     var b = document.createElement("button");
                     b.type = "button";
                     b.textContent = "🖨️ " + (d.name || "Printer") + " (" + (d.address || d.id) + ")";
                     b.style.cssText = "display:block;width:100%;margin:6px 0;padding:12px;background:#e3f2fd;border:1px solid #2196f3;border-radius:8px;text-align:left;font-weight:bold;color:#000";
-                    b.onclick = function() { connBt(d); };
+                    b.onclick = function () { connBt(d); };
                     dl.appendChild(b);
                 })(devs[i]);
             }
-        }, function(e) { st.innerHTML = "Error: " + e; });
-    }, function() { st.innerHTML = "❌ ဖုန်း Bluetooth ကို အရင်ဖွင့်ပါ။"; });
+        }, function (e) { st.innerHTML = "Error: " + e; });
+    }, function () { st.innerHTML = "❌ ဖုန်း Bluetooth ကို အရင်ဖွင့်ပါ။"; });
 }
 
 function connBt(d) {
     var st = document.getElementById("st");
     st.innerHTML = "⏳ ချိတ်ဆက်နေသည်...";
-    bluetoothSerial.connect(d.address || d.id, function() {
+    bluetoothSerial.connect(d.address || d.id, function () {
         dev = d;
         st.innerHTML = "✅ ချိတ်ဆက်ပြီးပါပြီ: " + (d.name || d.address);
         document.getElementById("dl").innerHTML = "";
-    }, function(e) { st.innerHTML = "❌ ချိတ်ဆက်မရပါ: " + e; });
+    }, function (e) { st.innerHTML = "❌ ချိတ်ဆက်မရပါ: " + e; });
 }
 
 function rdCsv(ev) {
     var f = ev.target.files[0];
     if (!f) return;
     var r = new FileReader();
-    r.onload = function(e) {
+    r.onload = function (e) {
         var lines = e.target.result.split(/\r?\n/);
         csv = [];
         for (var i = 0; i < lines.length; i++) {
@@ -428,17 +443,23 @@ function rdCsv(ev) {
             document.getElementById("cd").value = csv[0];
             draw();
             alert("✅ " + csv.length + " ခု voucher ဖတ်ပြီး");
-        } else alert("⚠️ Code မတွေ့ပါ");
+        } else {
+            alert("⚠️ Code မတွေ့ပါ");
+        }
     };
     r.readAsText(f);
 }
 
 function prn() {
-    if (!dev) { alert("⚠️ Printer အရင်ချိတ်ဆက်ပါ"); return; }
+    if (!dev) {
+        alert("⚠️ Printer ကို အရင်ချိတ်ဆက်ပါ");
+        return;
+    }
     var w = document.getElementById("wf").value || "SAN";
     var p = document.getElementById("pk").value || "1GB";
     var list = csv.length ? csv : [document.getElementById("cd").value || "256423"];
     var idx = 0;
+
     function next() {
         if (idx >= list.length) {
             draw();
@@ -449,14 +470,22 @@ function prn() {
         document.getElementById("cd").value = code;
         render(w, p, code);
         var data = toRaster();
-        bluetoothSerial.write(data.buffer, function() {
+        bluetoothSerial.write(data.buffer, function () {
             idx++;
-            setTimeout(next, 280);
-        }, function(err) { alert("Print Error: " + err); });
+            setTimeout(next, 300);
+        }, function (err) {
+            alert("Print Error: " + err);
+        });
     }
     next();
 }
 
-// Start
-document.addEventListener("DOMContentLoaded", function() { init(); setupTouch(); });
-document.addEventListener("deviceready", function() { init(); setupTouch(); });
+// ==================== Start ====================
+document.addEventListener("DOMContentLoaded", function () {
+    init();
+    setupTouch();
+});
+document.addEventListener("deviceready", function () {
+    init();
+    setupTouch();
+});
