@@ -373,6 +373,60 @@ function toRaster() {
 
     return new Uint8Array(out);
 }
+// ==================== ESC/POS (Open Label style) ====================
+function toRaster(isLastItem) {
+    var w = cv.width;
+    var h = cv.height;
+    var d = ctx.getImageData(0, 0, w, h).data;
+    var bpr = Math.ceil(w / 8);
+
+    // Density
+    var densEl = document.getElementById("density");
+    var density = densEl ? parseInt(densEl.value) : 1;
+    var threshold = density === 0 ? 180 : (density === 2 ? 100 : 140);
+
+    var out = [];
+
+    // Init
+    out.push(0x1B, 0x40);          // ESC @
+    out.push(0x1B, 0x33, 0x00);    // ESC 3 0 (line spacing 0)
+
+    // Raster GS v 0
+    out.push(0x1D, 0x76, 0x30, 0x00);
+    out.push(bpr & 0xFF, (bpr >> 8) & 0xFF);
+    out.push(h & 0xFF, (h >> 8) & 0xFF);
+
+    for (var y = 0; y < h; y++) {
+        for (var bx = 0; bx < bpr; bx++) {
+            var b = 0;
+            for (var bit = 0; bit < 8; bit++) {
+                var x = bx * 8 + bit;
+                if (x < w) {
+                    var p = (y * w + x) * 4;
+                    if (d[p] < threshold) b |= (0x80 >> bit);
+                }
+            }
+            out.push(b);
+        }
+    }
+
+    // နောက်ဆုံးစာရွက်ဖြစ်ပါက အပြင်ဘက် ဓားသွားအထိ အဆုံးထိ တွန်းထုတ်မည် (6 lines)
+    // အလယ်စာရွက်များဖြစ်ပါက စာရွက်အပိုမကုန်အောင် 1 line သာ ခြားမည်
+    if (isLastItem) {
+        out.push(0x1B, 0x64, 0x06); // ၆ ကြောင်းစာ အပြင်သို့ တွန်းထုတ်မည်
+    } else {
+        out.push(0x1B, 0x64, 0x01); // တစ်စောင်နှင့်တစ်စောင်ကြား ၁ ကြောင်းခြားမည်
+    }
+
+    // Cut
+    var cutEl = document.getElementById("cutMode");
+    var cutMode = cutEl ? cutEl.value : "1";
+    if (cutMode === "1") {
+        out.push(0x1D, 0x56, 0x00);  // full cut
+    }
+
+    return new Uint8Array(out);
+}
 
 // ==================== Bluetooth ====================
 function scanBt() {
@@ -428,32 +482,82 @@ function connBt(d) {
     }, function (e) { st.innerHTML = "❌ ချိတ်ဆက်မရပါ: " + e; });
 }
 
+// ==================== CSV & XML Reader + Print Preview ====================
 function rdCsv(ev) {
     var f = ev.target.files[0];
     if (!f) return;
     var r = new FileReader();
     r.onload = function (e) {
-        var lines = e.target.result.split(/\r?\n/);
+        var content = e.target.result;
         csv = [];
-        for (var i = 0; i < lines.length; i++) {
-            var line = lines[i].trim();
-            if (!line) continue;
-            var parts = line.split(/[,;\t]/);
-            var cd = (parts[0] || "").replace(/"/g, "").trim();
-            if (i === 0 && /code|voucher/i.test(cd)) continue;
-            if (cd) csv.push(cd);
+
+        if (f.name.toLowerCase().endsWith(".xml")) {
+            // XML ဖိုင် ဖတ်ခြင်း (Excel XML နှင့် ရိုးရိုး XML)
+            var parser = new DOMParser();
+            var xmlDoc = parser.parseFromString(content, "text/xml");
+            var rows = xmlDoc.getElementsByTagName("Row");
+            if (rows.length > 1) {
+                for (var i = 1; i < rows.length; i++) {
+                    var cells = rows[i].getElementsByTagName("Data");
+                    if (cells.length > 0 && cells[0].textContent.trim()) {
+                        csv.push(cells[0].textContent.trim());
+                    }
+                }
+            } else {
+                var nodes = xmlDoc.querySelectorAll("code, voucher, Code, VoucherCode, Cell Data");
+                nodes.forEach(function (node) {
+                    var txt = node.textContent.trim();
+                    if (txt && !/code|voucher/i.test(txt)) csv.push(txt);
+                });
+            }
+        } else {
+            // CSV ဖိုင် ဖတ်ခြင်း
+            var lines = content.split(/\r?\n/);
+            for (var i = 0; i < lines.length; i++) {
+                var line = lines[i].trim();
+                if (!line) continue;
+                var parts = line.split(/[,;\t]/);
+                var cd = (parts[0] || "").replace(/"/g, "").trim();
+                if (i === 0 && /code|voucher/i.test(cd)) continue;
+                if (cd) csv.push(cd);
+            }
         }
+
         if (csv.length) {
             document.getElementById("cd").value = csv[0];
             draw();
-            alert("✅ " + csv.length + " ခု voucher ဖတ်ပြီး");
+            showBatchPreview();
         } else {
-            alert("⚠️ Code မတွေ့ပါ");
+            alert("⚠️ ဖိုင်ထဲတွင် Voucher Code မတွေ့ပါ");
         }
     };
     r.readAsText(f);
 }
 
+function showBatchPreview() {
+    var box = document.getElementById("batchPreviewContainer");
+    var listDiv = document.getElementById("batchPreviewList");
+    var label = document.getElementById("batchCountLabel");
+    if (!box || !listDiv) return;
+
+    box.style.display = "block";
+    label.innerText = "စုစုပေါင်း: " + csv.length + " စောင်";
+    listDiv.innerHTML = "";
+
+    var w = document.getElementById("wf").value || "SAN";
+    var p = document.getElementById("pk").value || "1GB";
+
+    for (var i = 0; i < csv.length; i++) {
+        listDiv.innerHTML +=
+            '<div style="text-align:center; padding: 6px 0;">' +
+            '<div style="font-size:12px; color:#555;">#' + (i + 1) + ' | ' + w + ' (' + p + ')</div>' +
+            '<div style="font-size:18px; font-weight:bold; letter-spacing:1px;">' + csv[i] + '</div>' +
+            '<div style="color:#888; margin-top:4px;">- - - - - - - - - - - - - - - - - -</div>' +
+            '</div>';
+    }
+}
+
+// ==================== Batch Print ====================
 function prn() {
     if (!dev) {
         alert("⚠️ Printer ကို အရင်ချိတ်ဆက်ပါ");
@@ -471,12 +575,15 @@ function prn() {
             return;
         }
         var code = list[idx];
+        var isLast = (idx === list.length - 1); // နောက်ဆုံးတစ်စောင် ဟုတ်/မဟုတ် စစ်မည်
+
         document.getElementById("cd").value = code;
         render(w, p, code);
-        var data = toRaster();
+        var data = toRaster(isLast);
+
         bluetoothSerial.write(data.buffer, function () {
             idx++;
-            setTimeout(next, 300);
+            setTimeout(next, 350);
         }, function (err) {
             alert("Print Error: " + err);
         });
@@ -493,88 +600,5 @@ document.addEventListener("deviceready", function () {
     init();
     setupTouch();
 });
-let voucherBatchList = [];
 
-// ၁။ CSV နှင့် XML ဖိုင်ဖတ်ခြင်း
-function handleBatchFile(input) {
-  const file = input.files[0];
-  if (!file) return;
 
-  const reader = new FileReader();
-  reader.onload = function (e) {
-    const content = e.target.result;
-    voucherBatchList = [];
-
-    if (file.name.toLowerCase().endsWith(".xml")) {
-      // XML ဖိုင် ဖတ်ခြင်း
-      const parser = new DOMParser();
-      const xmlDoc = parser.parseFromString(content, "text/xml");
-      const rows = xmlDoc.getElementsByTagName("Row"); // Excel XML ပုံစံ
-      
-      if (rows.length > 1) {
-        for (let i = 1; i < rows.length; i++) {
-          const cells = rows[i].getElementsByTagName("Data");
-          if (cells.length > 0) {
-            voucherBatchList.push({
-              code: cells[0].textContent.trim(),
-              plan: cells[1] ? cells[1].textContent.trim() : ""
-            });
-          }
-        }
-      } else {
-        // ရိုးရိုး XML tag များ (<voucher> သို့မဟုတ် <code>) ဖတ်ခြင်း
-        const codes = xmlDoc.querySelectorAll("code, voucher, Code, VoucherCode");
-        codes.forEach(node => {
-          if (node.textContent.trim()) {
-            voucherBatchList.push({ code: node.textContent.trim(), plan: "" });
-          }
-        });
-      }
-    } else {
-      // CSV ဖိုင် ဖတ်ခြင်း
-      const lines = content.split(/\r?\n/);
-      for (let i = 1; i < lines.length; i++) { // Header (ပထမကြောင်း) ကျော်မည်
-        const cols = lines[i].split(",");
-        if (cols[0] && cols[0].trim() !== "") {
-          voucherBatchList.push({
-            code: cols[0].replace(/"/g, "").trim(),
-            plan: cols[1] ? cols[1].replace(/"/g, "").trim() : ""
-          });
-        }
-      }
-    }
-
-    renderBatchPreview();
-  };
-  reader.readAsText(file);
-}
-
-// ၂။ မထုတ်ခင် Print Preview ပြသခြင်း (ဖြတ်ကြောင်းမျဉ်း ပါဝင်သည်)
-function renderBatchPreview() {
-  const container = document.getElementById("batchPreviewContainer");
-  const listDiv = document.getElementById("batchPreviewList");
-  const countLabel = document.getElementById("batchCountLabel");
-
-  if (voucherBatchList.length === 0) {
-    alert("ဖိုင်ထဲတွင် Voucher Code မတွေ့ပါ။");
-    return;
-  }
-
-  container.style.display = "block";
-  countLabel.innerText = `စုစုပေါင်း: ${voucherBatchList.length} စောင်`;
-  listDiv.innerHTML = "";
-
-  const customText = document.getElementById("customTxt")?.value || "Thank You";
-
-  voucherBatchList.forEach((item, index) => {
-    const itemHtml = `
-      <div style="text-align:center; padding: 6px 0;">
-        <div style="font-size:12px; color:#555;">#${index + 1} - ${customText}</div>
-        <div style="font-size:18px; font-weight:bold; letter-spacing:1px;">${item.code}</div>
-        ${item.plan ? `<div style="font-size:13px;">${item.plan}</div>` : ""}
-        <div style="margin-top:6px; color:#888; letter-spacing:2px;">--------------------------------</div>
-      </div>
-    `;
-    listDiv.innerHTML += itemHtml;
-  });
-}
