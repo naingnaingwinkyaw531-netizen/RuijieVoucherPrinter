@@ -493,3 +493,88 @@ document.addEventListener("deviceready", function () {
     init();
     setupTouch();
 });
+let voucherBatchList = [];
+
+// ၁။ CSV နှင့် XML ဖိုင်ဖတ်ခြင်း
+function handleBatchFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const content = e.target.result;
+    voucherBatchList = [];
+
+    if (file.name.toLowerCase().endsWith(".xml")) {
+      // XML ဖိုင် ဖတ်ခြင်း
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(content, "text/xml");
+      const rows = xmlDoc.getElementsByTagName("Row"); // Excel XML ပုံစံ
+      
+      if (rows.length > 1) {
+        for (let i = 1; i < rows.length; i++) {
+          const cells = rows[i].getElementsByTagName("Data");
+          if (cells.length > 0) {
+            voucherBatchList.push({
+              code: cells[0].textContent.trim(),
+              plan: cells[1] ? cells[1].textContent.trim() : ""
+            });
+          }
+        }
+      } else {
+        // ရိုးရိုး XML tag များ (<voucher> သို့မဟုတ် <code>) ဖတ်ခြင်း
+        const codes = xmlDoc.querySelectorAll("code, voucher, Code, VoucherCode");
+        codes.forEach(node => {
+          if (node.textContent.trim()) {
+            voucherBatchList.push({ code: node.textContent.trim(), plan: "" });
+          }
+        });
+      }
+    } else {
+      // CSV ဖိုင် ဖတ်ခြင်း
+      const lines = content.split(/\r?\n/);
+      for (let i = 1; i < lines.length; i++) { // Header (ပထမကြောင်း) ကျော်မည်
+        const cols = lines[i].split(",");
+        if (cols[0] && cols[0].trim() !== "") {
+          voucherBatchList.push({
+            code: cols[0].replace(/"/g, "").trim(),
+            plan: cols[1] ? cols[1].replace(/"/g, "").trim() : ""
+          });
+        }
+      }
+    }
+
+    renderBatchPreview();
+  };
+  reader.readAsText(file);
+}
+
+// ၂။ မထုတ်ခင် Print Preview ပြသခြင်း (ဖြတ်ကြောင်းမျဉ်း ပါဝင်သည်)
+function renderBatchPreview() {
+  const container = document.getElementById("batchPreviewContainer");
+  const listDiv = document.getElementById("batchPreviewList");
+  const countLabel = document.getElementById("batchCountLabel");
+
+  if (voucherBatchList.length === 0) {
+    alert("ဖိုင်ထဲတွင် Voucher Code မတွေ့ပါ။");
+    return;
+  }
+
+  container.style.display = "block";
+  countLabel.innerText = `စုစုပေါင်း: ${voucherBatchList.length} စောင်`;
+  listDiv.innerHTML = "";
+
+  const customText = document.getElementById("customTxt")?.value || "Thank You";
+
+  voucherBatchList.forEach((item, index) => {
+    const itemHtml = `
+      <div style="text-align:center; padding: 6px 0;">
+        <div style="font-size:12px; color:#555;">#${index + 1} - ${customText}</div>
+        <div style="font-size:18px; font-weight:bold; letter-spacing:1px;">${item.code}</div>
+        ${item.plan ? `<div style="font-size:13px;">${item.plan}</div>` : ""}
+        <div style="margin-top:6px; color:#888; letter-spacing:2px;">--------------------------------</div>
+      </div>
+    `;
+    listDiv.innerHTML += itemHtml;
+  });
+}
