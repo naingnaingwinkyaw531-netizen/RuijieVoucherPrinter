@@ -538,24 +538,37 @@ function showBatchPreview() {
     var box = document.getElementById("batchPreviewContainer");
     var listDiv = document.getElementById("batchPreviewList");
     var label = document.getElementById("batchCountLabel");
-    if (!box || !listDiv) return;
+    if (!box || !listDiv || !cv) return;
 
     box.style.display = "block";
     label.innerText = "စုစုပေါင်း: " + csv.length + " စောင်";
     listDiv.innerHTML = "";
+    listDiv.style.background = "#e2e8f0"; // စာရွက်ဘောင်လေး ပေါ်လွင်စေရန် နောက်ခံအရောင်
 
     var w = document.getElementById("wf").value || "SAN";
     var p = document.getElementById("pk").value || "1GB";
+    var origCode = document.getElementById("cd").value;
 
     for (var i = 0; i < csv.length; i++) {
-        listDiv.innerHTML +=
-            '<div style="text-align:center; padding: 6px 0;">' +
-            '<div style="font-size:12px; color:#555;">#' + (i + 1) + ' | ' + w + ' (' + p + ')</div>' +
-            '<div style="font-size:18px; font-weight:bold; letter-spacing:1px;">' + csv[i] + '</div>' +
-            '<div style="color:#888; margin-top:4px;">- - - - - - - - - - - - - - - - - -</div>' +
-            '</div>';
+        // ၁။ အပေါ်က Canvas ပေါ်တွင် လက်ရှိ ဒီဇိုင်းအတိုင်း Voucher တစ်ခုချင်းစီကို အရင်ဆွဲမည်
+        render(w, p, csv[i]);
+
+        // ၂။ ဆွဲထားသော Canvas (QR + Logo + Font + ဖြတ်ကြောင်းမျဉ်း) ကို ပုံအဖြစ် ကူးယူမည်
+        var imgData = cv.toDataURL("image/png");
+
+        var card = document.createElement("div");
+        card.style.cssText = "background:#ffffff; margin-bottom:6px; border-radius:4px; overflow:hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.15);";
+        card.innerHTML =
+            '<div style="font-size:11px; color:#64748b; padding:2px 8px; background:#f8fafc; border-bottom:1px solid #eee;">#' + (i + 1) + '</div>' +
+            '<img src="' + imgData + '" style="width:100%; display:block;">';
+
+        listDiv.appendChild(card);
     }
+
+    // ၃။ အပေါ်က Main Preview ကို မူလ Code ပြန်ထားမည်
+    render(w, p, origCode || csv[0]);
 }
+
 
 // ==================== Batch Print ====================
 function prn() {
