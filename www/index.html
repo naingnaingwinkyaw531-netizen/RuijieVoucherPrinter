@@ -76,7 +76,8 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
     </div>
     <div class="col">
       <button type="button" class="btn-gray" onclick="document.getElementById('fi').click()">📊 CSV ဖိုင်ထည့်မည်</button>
-      <input type="file" id="fi" accept=".csv,.xml,text/csv,text/xml" onchange="handleBatchFile(this)">
+      <input type="file" id="fi" accept=".csv,.xml,text/csv,text/xml" onchange="rdCsv(event)">
+
 
     </div>
   </div>
