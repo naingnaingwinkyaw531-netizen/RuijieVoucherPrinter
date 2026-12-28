@@ -82,12 +82,8 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
 <div class="row">
   <div class="col">
     <label>Voucher Code အရွယ်အစား:</label>
-    <select id="codeSize" onchange="draw()">
-      <option value="16">သေး (16px)</option>
-      <option value="20" selected>ပုံမှန် (20px)</option>
-      <option value="24">ကြီး (24px)</option>
-      <option value="28">အကြီးဆုံး (28px)</option>
-    </select>
+      <input type="number" id="codeSize" value="20" min="10" max="60" oninput="draw()">
+
   </div>
   <div class="col">
     <label>Wi-Fi နာမည် အရွယ်အစား:</label>
