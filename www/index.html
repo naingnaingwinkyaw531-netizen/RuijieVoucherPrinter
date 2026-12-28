@@ -97,13 +97,17 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
   </div>
   <div class="col">
     <label>Wi-Fi နာမည် အရွယ်အစား:</label>
-    <select id="wifiSize" onchange="draw()">
-      <option value="14">သေး (14px)</option>
-      <option value="17" selected>ပုံမှန် (17px)</option>
-      <option value="20">ကြီး (20px)</option>
-    </select>
+    <div class="row">
+  <div class="col">
+    <label>Wi-Fi နာမည် အရွယ်အစား (px):</label>
+    <input type="number" id="wifiSize" value="18" min="10" max="60" oninput="draw()">
+  </div>
+  <div class="col">
+    <label>Wi-Fi Logo အရွယ်အစား (%):</label>
+    <input type="number" id="logoSize" value="100" min="50" max="300" step="10" oninput="draw()">
   </div>
 </div>
+
   <div class="row">
     <div class="col">
       <label>Voucher Code (QR):</label>
@@ -212,7 +216,10 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
   </div>
 </div>
 
-
+<button type="button" onclick="openFullPreview()" style="width:100%; padding:12px; margin-bottom:8px; background:#0ea5e9; color:white; border:none; border-radius:8px; font-weight:bold; font-size:15px;">
+  👁️ Print Preview အရင်ကြည့်မည်
+</button>
+  
 <!-- PRINT BUTTON -->
 <button type="button" class="btn-green" onclick="prn()">🖨️ PRINT လုပ်မည်</button>
 
