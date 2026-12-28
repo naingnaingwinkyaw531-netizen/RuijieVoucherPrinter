@@ -79,7 +79,25 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
       <input type="file" id="fi" accept=".csv,.txt" style="display:none" onchange="rdCsv(event)">
     </div>
   </div>
-
+<div class="row">
+  <div class="col">
+    <label>Voucher Code အရွယ်အစား:</label>
+    <select id="codeSize" onchange="draw()">
+      <option value="16">သေး (16px)</option>
+      <option value="20" selected>ပုံမှန် (20px)</option>
+      <option value="24">ကြီး (24px)</option>
+      <option value="28">အကြီးဆုံး (28px)</option>
+    </select>
+  </div>
+  <div class="col">
+    <label>Wi-Fi နာမည် အရွယ်အစား:</label>
+    <select id="wifiSize" onchange="draw()">
+      <option value="14">သေး (14px)</option>
+      <option value="17" selected>ပုံမှန် (17px)</option>
+      <option value="20">ကြီး (20px)</option>
+    </select>
+  </div>
+</div>
   <div class="row">
     <div class="col">
       <label>Voucher Code (QR):</label>
