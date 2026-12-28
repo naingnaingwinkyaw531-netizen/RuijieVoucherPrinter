@@ -219,6 +219,14 @@ function drawQr(txt, x, y, s) {
 function drawLogo(t, x, y) {
     if (t === "none") return;
     ctx.save();
+    // Logo Size (%) အလိုက် အကြီးအသေး ချိန်ညှိခြင်း
+    var lScale = (parseFloat(document.getElementById("logoSize") && document.getElementById("logoSize").value) || 100) / 100;
+    ctx.translate(x, y);
+    ctx.scale(lScale, lScale);
+    ctx.translate(-x, -y);
+
+    ctx.strokeStyle = "#000";
+    // ... (ကျန်တဲ့ if (t === "wave")
     ctx.strokeStyle = "#000";
     ctx.fillStyle = "#000";
     ctx.lineWidth = 2;
@@ -422,12 +430,15 @@ function toRaster(isLastItem) {
 
     var out = [];
 
-    out.push(0x1B, 0x40);
-    out.push(0x1B, 0x33, 0x00);
+        out.push(0x1B, 0x32); // ပုံမှန် line spacing ပြန်ထားမည်
 
-    out.push(0x1D, 0x76, 0x30, 0x00);
-    out.push(bpr & 0xFF, (bpr >> 8) & 0xFF);
-    out.push(h & 0xFF, (h >> 8) & 0xFF);
+    if (isLastItem) {
+        // ဖြတ်ကြောင်းမျဉ်း (- - - -) ဓားသွားအပြင်ဘက် လွန်ရုံလေး (12mm) ထွက်စေရန်
+        out.push(0x1B, 0x4A, 0x60); 
+    } else {
+        out.push(0x1B, 0x4A, 0x10); // တစ်စောင်နှင့်တစ်စောင်ကြား 2mm သာ ခြားမည်
+    }
+
 
     for (var y = 0; y < h; y++) {
         for (var bx = 0; bx < bpr; bx++) {
@@ -627,3 +638,44 @@ document.addEventListener("deviceready", function () {
     init();
     setupTouch();
 });
+function openFullPreview() {
+    if (!cv) return;
+    var w = document.getElementById("wf").value || "SAN";
+    var p = document.getElementById("pk").value || "1Day";
+    var origCode = document.getElementById("cd").value || "u8qqef5";
+    var list = (csv && csv.length > 0) ? csv : [origCode];
+
+    // Preview Modal အဟောင်းရှိရင် အရင်ဖျက်မည်
+    var oldModal = document.getElementById("fullPreviewModal");
+    if (oldModal) oldModal.remove();
+
+    var modal = document.createElement("div");
+    modal.id = "fullPreviewModal";
+    modal.style.cssText = "position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; display:flex; flex-direction:column; padding:15px; box-sizing:border-box;";
+
+    var header = '<div style="display:flex; justify-content:space-between; align-items:center; color:#fff; margin-bottom:10px;">' +
+                 '<span style="font-weight:bold; font-size:16px;">📄 Print Preview (' + list.length + ' စောင်)</span>' +
+                 '<button type="button" onclick="document.getElementById(\'fullPreviewModal\').remove()" style="background:#ef4444; color:#fff; border:none; padding:6px 14px; border-radius:6px; font-weight:bold;">✕ ပိတ်မည်</button>' +
+                 '</div>';
+
+    var paperRoll = document.createElement("div");
+    paperRoll.style.cssText = "flex:1; overflow-y:auto; background:#cbd5e1; padding:15px; border-radius:8px; display:flex; flex-direction:column; align-items:center;";
+
+    for (var i = 0; i < list.length; i++) {
+        render(w, p, list[i]);
+        var img = document.createElement("img");
+        img.src = cv.toDataURL("image/png");
+        img.style.cssText = "width:100%; max-width:340px; background:#fff; display:block; box-shadow:0 2px 5px rgba(0,0,0,0.2);";
+        paperRoll.appendChild(img);
+    }
+
+    // မူလ Preview ကို ပြန်ထားမည်
+    render(w, p, origCode);
+
+    var footer = '<button type="button" onclick="document.getElementById(\'fullPreviewModal\').remove(); prn();" style="margin-top:10px; width:100%; padding:14px; background:#10b981; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:16px;">🖨️ အတည်ပြုပြီး Print ထုတ်မည်</button>';
+
+    modal.innerHTML = header;
+    modal.appendChild(paperRoll);
+    modal.insertAdjacentHTML("beforeend", footer);
+    document.body.appendChild(modal);
+}
