@@ -1,237 +1,14 @@
 var dev = null, csv = [];
 var cv, ctx;
 var pos = {
-    qr:     { x: 8,  y: 10 },
-    logo:   { x: 95, y: 12 },
-    wifi:   { x: 95, y: 38 },
-    code:   { x: 95, y: 62 },
-    custom: { x: 95, y: 82 }
-};
-var drag = null, ox = 0, oy = 0;
-var pos = {
     qr:     { x: 6,   y: 10 },
     logo:   { x: 95,  y: 12 },
     wifi:   { x: 95,  y: 35 },
-    pkg:    { x: 95,  y: 62 },  // Package (1GB) သီးသန့်နေရာ
-    code:   { x: 165, y: 62 },  // Voucher Code သီးသန့်နေရာ
+    pkg:    { x: 95,  y: 62 },
+    code:   { x: 165, y: 62 },
     custom: { x: 95,  y: 85 }
 };
 var drag = null, ox = 0, oy = 0;
-
-function rst() {
-    if (!cv) return;
-    var h = hPx();
-    var q = parseInt(document.getElementById("qs").value) || 75;
-    if (q < 50) q = 75;
-    if (q > h - 8) q = h - 8;
-    document.getElementById("qs").value = q;
-
-    pos.qr     = { x: 6,      y: Math.round((h - q) / 2) };
-    pos.logo   = { x: q + 16, y: Math.round(h * 0.12) };
-    pos.wifi   = { x: q + 16, y: Math.round(h * 0.36) };
-    pos.pkg    = { x: q + 16, y: Math.round(h * 0.62) };
-    pos.code   = { x: q + 85, y: Math.round(h * 0.62) };
-    pos.custom = { x: q + 16, y: Math.round(h * 0.85) };
-    draw();
-}
-
-// ==================== Wi-Fi Logos (7 Custom Styles) ====================
-function drawLogo(t, x, y) {
-    if (t === "none") return;
-    ctx.save();
-    ctx.strokeStyle = "#000";
-    ctx.fillStyle = "#000";
-    ctx.lineWidth = 2;
-
-    if (t === "wave") {
-        ctx.beginPath(); ctx.arc(x + 10, y + 14, 2.2, 0, 6.28); ctx.fill();
-        ctx.beginPath(); ctx.arc(x + 10, y + 14, 6.5, -2.3, -0.8); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x + 10, y + 14, 11, -2.3, -0.8); ctx.stroke();
-    } else if (t === "circle") {
-        ctx.beginPath(); ctx.arc(x + 10, y + 10, 9, 0, 6.28); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x + 10, y + 13, 2, 0, 6.28); ctx.fill();
-        ctx.beginPath(); ctx.arc(x + 10, y + 13, 5.5, -2.3, -0.8); ctx.stroke();
-    } else if (t === "bars") {
-        ctx.fillRect(x + 1, y + 11, 3, 5);
-        ctx.fillRect(x + 6, y + 8, 3, 8);
-        ctx.fillRect(x + 11, y + 5, 3, 11);
-        ctx.fillRect(x + 16, y + 2, 3, 14);
-    } else if (t === "globe") {
-        // 4. Globe Wi-Fi (ပထမပုံ)
-        ctx.beginPath(); ctx.arc(x + 12, y + 15, 4.5, 0, 6.28); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x + 7.5, y + 15); ctx.lineTo(x + 16.5, y + 15); ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(x + 12, y + 15, 2, 4.5, 0, 0, 6.28); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x + 12, y + 15, 8, -2.4, -0.7); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x + 12, y + 15, 12, -2.4, -0.7); ctx.stroke();
-    } else if (t === "badge") {
-        // 5. WI-FI Pill Badge (စတုတ္ထပုံ)
-        ctx.fillRect(x, y + 2, 24, 14);
-        ctx.fillStyle = "#fff";
-        ctx.beginPath(); ctx.arc(x + 7, y + 12, 1.5, 0, 6.28); ctx.fill();
-        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(x + 7, y + 12, 4.5, -2.3, -0.8); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x + 7, y + 12, 7.5, -2.3, -0.8); ctx.stroke();
-        ctx.fillRect(x + 24, y + 2, 18, 14);
-        ctx.strokeStyle = "#000"; ctx.strokeRect(x, y + 2, 42, 14);
-        ctx.font = "bold 9px sans-serif";
-        ctx.fillText("WI", x + 13, y + 12);
-        ctx.fillStyle = "#000";
-        ctx.fillText("FI", x + 28, y + 12);
-    } else if (t === "arrows") {
-        // 6. Wi-Fi Speed Arrows (ပဉ္စမပုံ)
-        ctx.beginPath(); ctx.arc(x + 9, y + 13, 2, 0, 6.28); ctx.fill();
-        ctx.beginPath(); ctx.arc(x + 9, y + 13, 6, -2.3, -0.8); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x + 9, y + 13, 10, -2.3, -0.8); ctx.stroke();
-        // Down & Up arrows
-        ctx.fillRect(x + 17, y + 8, 2.5, 7);
-        ctx.beginPath(); ctx.moveTo(x + 15, y + 14); ctx.lineTo(x + 21.5, y + 14); ctx.lineTo(x + 18.2, y + 18); ctx.fill();
-        ctx.fillRect(x + 23, y + 7, 2.5, 7);
-        ctx.beginPath(); ctx.moveTo(x + 21, y + 8); ctx.lineTo(x + 27.5, y + 8); ctx.lineTo(x + 24.2, y + 4); ctx.fill();
-    } else if (t === "router1") {
-        // 7. Router 1 Antenna (ဆဋ္ဌမပုံ)
-        ctx.fillRect(x + 2, y + 12, 22, 6);
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(x + 4, y + 14, 2, 2); ctx.fillRect(x + 8, y + 14, 2, 2);
-        ctx.fillStyle = "#000";
-        ctx.fillRect(x + 7, y + 4, 2.5, 8);
-        ctx.beginPath(); ctx.arc(x + 8.2, y + 6, 4.5, 2.2, 4.1); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x + 8.2, y + 6, 4.5, -0.9, 0.9); ctx.stroke();
-    } else if (t === "router2") {
-        // 8. Dual Router 2 Antennas (တတိယ/သတ္တမပုံ)
-        ctx.strokeRect(x + 2, y + 12, 22, 6);
-        ctx.fillRect(x + 5, y + 14, 2, 2); ctx.fillRect(x + 9, y + 14, 2, 2);
-        ctx.fillRect(x + 5, y + 3, 2, 9);
-        ctx.fillRect(x + 19, y + 3, 2, 9);
-        ctx.beginPath(); ctx.arc(x + 13, y + 10, 1.5, 0, 6.28); ctx.fill();
-        ctx.beginPath(); ctx.arc(x + 13, y + 10, 4.5, -2.3, -0.8); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x + 13, y + 10, 7.5, -2.3, -0.8); ctx.stroke();
-    } else if (t === "anime") {
-        // 9. Character Wi-Fi Badge (ဒုတိယပုံ)
-        ctx.fillRect(x, y, 22, 20);
-        ctx.fillStyle = "#fff"; ctx.strokeStyle = "#fff";
-        ctx.beginPath(); ctx.arc(x + 9, y + 15, 2, 0, 6.28); ctx.fill();
-        ctx.beginPath(); ctx.arc(x + 9, y + 15, 5.5, -2.4, -0.7); ctx.stroke();
-        ctx.beginPath(); ctx.arc(x + 9, y + 15, 9, -2.4, -0.7); ctx.stroke();
-        // Character silhouette + sunglasses
-        ctx.beginPath(); ctx.arc(x + 16, y + 12, 4.5, 0, 6.28); ctx.fill();
-        ctx.fillStyle = "#000";
-        ctx.beginPath(); ctx.arc(x + 14.5, y + 11.5, 1.5, 0, 6.28); ctx.fill();
-        ctx.beginPath(); ctx.arc(x + 18, y + 11.5, 1.5, 0, 6.28); ctx.fill();
-    }
-    ctx.restore();
-}
-
-// ==================== Modern Font Helper ====================
-function getFontFamily() {
-    var st = document.getElementById("fontStyle") ? document.getElementById("fontStyle").value : "modern";
-    if (st === "mono") return "'Courier New', monospace";
-    if (st === "rounded") return "'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif";
-    if (st === "tech") return "'Lucida Console', 'Impact', sans-serif";
-    if (st === "classic") return "'Georgia', 'Times New Roman', serif";
-    return "'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif";
-}
-
-function render(w, p, c) {
-    if (!cv || !ctx) return;
-    var h = hPx();
-    var q = parseInt(document.getElementById("qs").value) || 75;
-    cv.width = 384;
-    cv.height = h;
-
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, 384, h);
-
-    var xOff = (parseFloat(document.getElementById("xOffset") && document.getElementById("xOffset").value) || 0) * 8;
-    var yOff = (parseFloat(document.getElementById("yOffset") && document.getElementById("yOffset").value) || 0) * 8;
-    var ff = getFontFamily();
-
-    drawQr(c, pos.qr.x + xOff, pos.qr.y + yOff, q);
-    drawLogo(document.getElementById("lg").value, pos.logo.x + xOff, pos.logo.y + yOff);
-
-    ctx.fillStyle = "#000000";
-    ctx.textBaseline = "middle";
-
-    // 1. WiFi Name
-    var wifiSize = parseInt(document.getElementById("wifiSize") && document.getElementById("wifiSize").value) || 17;
-    ctx.font = "bold " + wifiSize + "px " + ff;
-    ctx.fillText(w, pos.wifi.x + xOff, pos.wifi.y + yOff);
-
-    // 2. Package (1GB) - သီးသန့်နေရာ
-    var codeSize = parseInt(document.getElementById("codeSize") && document.getElementById("codeSize").value) || 20;
-    ctx.font = "bold " + Math.max(12, codeSize - 2) + "px " + ff;
-    ctx.fillText(p, pos.pkg.x + xOff, pos.pkg.y + yOff);
-
-    // 3. Voucher Code - သီးသန့်နေရာ
-    ctx.font = "bold " + codeSize + "px " + ff;
-    ctx.fillText(c, pos.code.x + xOff, pos.code.y + yOff);
-
-    // 4. Custom Text
-    var showCustom = document.getElementById("showCustom");
-    var customTxt = document.getElementById("customTxt");
-    if (showCustom && showCustom.value === "1" && customTxt && customTxt.value) {
-        ctx.font = "bold 13px " + ff;
-        ctx.fillText(customTxt.value, pos.custom.x + xOff, pos.custom.y + yOff);
-    }
-
-    // Cut line
-    ctx.font = "11px monospace";
-    ctx.fillText("- - - - - - - - - - - - - - - - - -", 6, h - 3);
-}
-
-// ==================== Touch Drag (1GB နှင့် Code ခွဲရွှေ့နိုင်ရန်) ====================
-function setupTouch() {
-    if (!cv) return;
-
-    cv.addEventListener("touchstart", function (e) {
-        var r = cv.getBoundingClientRect();
-        var t = e.touches[0];
-        var px = (t.clientX - r.left) * (cv.width / r.width);
-        var py = (t.clientY - r.top) * (cv.height / r.height);
-        var q = parseInt(document.getElementById("qs").value) || 75;
-
-        // ထိလိုက်သည့်နေရာနှင့် အနီးဆုံး element ကို ရှာမည်
-        if (px >= pos.qr.x && px <= pos.qr.x + q + 8 && py >= pos.qr.y && py <= pos.qr.y + q + 8) {
-            drag = "qr";
-        } else {
-            var targets = ["logo", "wifi", "pkg", "code", "custom"];
-            var best = "code";
-            var minDist = 9999;
-            for (var i = 0; i < targets.length; i++) {
-                var k = targets[i];
-                var dx = px - (pos[k].x + 20);
-                var dy = py - pos[k].y;
-                var dist = Math.sqrt(dx * dx + dy * dy);
-                if (dist < minDist) {
-                    minDist = dist;
-                    best = k;
-                }
-            }
-            drag = best;
-        }
-        ox = px - pos[drag].x;
-        oy = py - pos[drag].y;
-        e.preventDefault();
-    }, { passive: false });
-
-    cv.addEventListener("touchmove", function (e) {
-        if (!drag) return;
-        var r = cv.getBoundingClientRect();
-        var t = e.touches[0];
-        var px = (t.clientX - r.left) * (cv.width / r.width);
-        var py = (t.clientY - r.top) * (cv.height / r.height);
-        pos[drag].x = Math.max(0, Math.min(cv.width - 20, Math.round(px - ox)));
-        pos[drag].y = Math.max(6, Math.min(cv.height - 6, Math.round(py - oy)));
-        draw();
-        e.preventDefault();
-    }, { passive: false });
-
-    cv.addEventListener("touchend", function () {
-        drag = null;
-        if (csv && csv.length > 0 && typeof showBatchPreview === "function") {
-            showBatchPreview();
-        }
-    });
-}
 
 // ==================== QR Generator (Version 1-L) ====================
 function makeRealQr(text) {
@@ -254,7 +31,7 @@ function makeRealQr(text) {
     }
 
     function rsEncode(data, ecLen) {
-        var gen = [1];
+        var gen =;
         for (var i = 0; i < ecLen; i++) {
             var ng = new Array(gen.length + 1).fill(0);
             for (var j = 0; j < gen.length; j++) {
@@ -362,7 +139,7 @@ function makeRealQr(text) {
         up = !up;
     }
 
-    var fmt = [1,1,1,0,1,1,1,1,1,0,0,0,1,0,0];
+    var fmt =;
     var f1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
     var f2 = [[20,8],[19,8],[18,8],[17,8],[16,8],[15,8],[14,8],[8,13],[8,14],[8,15],[8,16],[8,17],[8,18],[8,19],[8,20]];
     for (var i = 0; i < 15; i++) {
@@ -405,15 +182,16 @@ function rst() {
     if (q > h - 8) q = h - 8;
     document.getElementById("qs").value = q;
 
-    pos.qr     = { x: 6,  y: Math.round((h - q) / 2) };
+    pos.qr     = { x: 6,      y: Math.round((h - q) / 2) };
     pos.logo   = { x: q + 16, y: Math.round(h * 0.12) };
-    pos.wifi   = { x: q + 16, y: Math.round(h * 0.38) };
-    pos.code   = { x: q + 16, y: Math.round(h * 0.62) };
+    pos.wifi   = { x: q + 16, y: Math.round(h * 0.36) };
+    pos.pkg    = { x: q + 16, y: Math.round(h * 0.62) };
+    pos.code   = { x: q + 85, y: Math.round(h * 0.62) };
     pos.custom = { x: q + 16, y: Math.round(h * 0.85) };
     draw();
 }
 
-// ==================== Draw ====================
+// ==================== Draw QR & Logos ====================
 function drawQr(txt, x, y, s) {
     try {
         var mat = makeRealQr(txt);
@@ -438,9 +216,11 @@ function drawQr(txt, x, y, s) {
 
 function drawLogo(t, x, y) {
     if (t === "none") return;
+    ctx.save();
     ctx.strokeStyle = "#000";
     ctx.fillStyle = "#000";
     ctx.lineWidth = 2;
+
     if (t === "wave") {
         ctx.beginPath(); ctx.arc(x + 10, y + 14, 2.2, 0, 6.28); ctx.fill();
         ctx.beginPath(); ctx.arc(x + 10, y + 14, 6.5, -2.3, -0.8); ctx.stroke();
@@ -454,99 +234,45 @@ function drawLogo(t, x, y) {
         ctx.fillRect(x + 6, y + 8, 3, 8);
         ctx.fillRect(x + 11, y + 5, 3, 11);
         ctx.fillRect(x + 16, y + 2, 3, 14);
-    }
-}
-
-function render(w, p, c) {
-    if (!cv || !ctx) return;
-    var h = hPx();
-    var q = parseInt(document.getElementById("qs").value) || 75;
-    cv.width = 384;
-    cv.height = h;
-
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, 384, h);
-
-    // Offset (Open Label style)
-    var xOff = (parseFloat(document.getElementById("xOffset") && document.getElementById("xOffset").value) || 0) * 8;
-    var yOff = (parseFloat(document.getElementById("yOffset") && document.getElementById("yOffset").value) || 0) * 8;
-
-    drawQr(c, pos.qr.x + xOff, pos.qr.y + yOff, q);
-    drawLogo(document.getElementById("lg").value, pos.logo.x + xOff, pos.logo.y + yOff);
-
-    ctx.fillStyle = "#000000";
-    ctx.textBaseline = "middle";
-
-    // WiFi name
-var wifiSize = parseInt(document.getElementById("wifiSize") && document.getElementById("wifiSize").value) || 17;
-ctx.font = "bold " + wifiSize + "px sans-serif";
-ctx.fillText(w, pos.wifi.x + xOff, pos.wifi.y + yOff);
-
-// Package + Code
-var codeSize = parseInt(document.getElementById("codeSize") && document.getElementById("codeSize").value) || 20;
-ctx.font = "bold " + codeSize + "px monospace";
-ctx.fillText(p + "  " + c, pos.code.x + xOff, pos.code.y + yOff);
-
-    var showCustom = document.getElementById("showCustom");
-    var customTxt = document.getElementById("customTxt");
-    if (showCustom && showCustom.value === "1" && customTxt && customTxt.value) {
-        ctx.font = "14px sans-serif";
-        ctx.fillText(customTxt.value, pos.custom.x + xOff, pos.custom.y + yOff);
-    }
-
-    ctx.font = "11px monospace";
-    ctx.fillText("- - - - - - - - - - - - - - - - - -", 6, h - 3);
-}
-
-function draw() {
-    render(
-        document.getElementById("wf").value || "SAN",
-        document.getElementById("pk").value || "1GB",
-        document.getElementById("cd").value || "256423"
-    );
-}
-
-// ==================== Touch Drag ====================
-function setupTouch() {
-    if (!cv) return;
-
-    cv.addEventListener("touchstart", function (e) {
-        var r = cv.getBoundingClientRect();
-        var t = e.touches[0];
-        var px = (t.clientX - r.left) * (cv.width / r.width);
-        var py = (t.clientY - r.top) * (cv.height / r.height);
-        var q = parseInt(document.getElementById("qs").value) || 75;
-
-        if (px >= pos.qr.x && px <= pos.qr.x + q + 8 && py >= pos.qr.y && py <= pos.qr.y + q + 8) {
-            drag = "qr";
-        } else if (Math.abs(px - pos.logo.x) < 28 && Math.abs(py - pos.logo.y) < 28) {
-            drag = "logo";
-        } else if (Math.abs(py - pos.custom.y) < 18 && px > pos.custom.x - 10) {
-            drag = "custom";
-        } else if (py < hPx() * 0.5) {
-            drag = "wifi";
-        } else {
-            drag = "code";
-        }
-        ox = px - pos[drag].x;
-        oy = py - pos[drag].y;
-        e.preventDefault();
-    }, { passive: false });
-
-    cv.addEventListener("touchmove", function (e) {
-        if (!drag) return;
-        var r = cv.getBoundingClientRect();
-        var t = e.touches[0];
-        var px = (t.clientX - r.left) * (cv.width / r.width);
-        var py = (t.clientY - r.top) * (cv.height / r.height);
-        pos[drag].x = Math.max(0, Math.min(cv.width - 30, Math.round(px - ox)));
-        pos[drag].y = Math.max(6, Math.min(cv.height - 6, Math.round(py - oy)));
-        draw();
-        e.preventDefault();
-    }, { passive: false });
-
-    cv.addEventListener("touchend", function () { drag = null; });
-}
+    } else if (t === "globe") {
+        ctx.beginPath(); ctx.arc(x + 12, y + 15, 4.5, 0, 6.28); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + 7.5, y + 15); ctx.lineTo(x + 16.5, y + 15); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(x + 12, y + 15, 2, 4.5, 0, 0, 6.28); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x + 12, y + 15, 8, -2.4, -0.7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x + 12, y + 15, 12, -2.4, -0.7); ctx.stroke();
+    } else if (t === "badge") {
+        ctx.fillRect(x, y + 2, 24, 14);
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(x + 7, y + 12, 1.5, 0, 6.28); ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x + 7, y + 12, 4.5, -2.3, -0.8); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x + 7, y + 12, 7.5, -2.3, -0.8); ctx.stroke();
+        ctx.fillRect(x + 24, y + 2, 18, 14);
+        ctx.strokeStyle = "#000"; ctx.strokeRect(x, y + 2, 42, 14);
+        ctx.font = "bold 9px sans-serif";
+        ctx.fillText("WI", x + 13, y + 12);
+        ctx.fillStyle = "#000";
+        ctx.fillText("FI", x + 28, y + 12);
+    } else if (t === "arrows") {
+        ctx.beginPath(); ctx.arc(x + 9, y + 13, 2, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 9, y + 13, 6, -2.3, -0.8); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x + 9, y + 13, 10, -2.3, -0.8); ctx.stroke();
+        ctx.fillRect(x + 17, y + 8, 2.5, 7);
+        ctx.beginPath(); ctx.moveTo(x + 15, y + 14); ctx.lineTo(x + 21.5, y + 14); ctx.lineTo(x + 18.2, y + 18); ctx.fill();
+        ctx.fillRect(x + 23, y + 7, 2.5, 7);
+        ctx.beginPath(); ctx.moveTo(x + 21, y + 8); ctx.lineTo(x + 27.5, y + 8); ctx.lineTo(x + 24.2, y + 4); ctx.fill();
+    } else if (t === "router1") {
+        ctx.fillRect(x + 2, y + 12, 22, 6);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(x + 4, y + 14, 2, 2); ctx.fillRect(x + 8, y + 14, 2, 2);
+        ctx.fillStyle = "#000";
+        ctx.fillRect(x + 7, y + 4, 2.5, 8);
+        ctx.beginPath(); ctx.arc(x + 8.2, y + 6, 4.5, 2.2, 4.1); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x + 8.2, y + 6, 4.5, -0.9, 0.9); ctx.stroke();
+    } else if (t === "router2") {
+        ctx.strokeRect(x + 2, y + 12, 22, 6);
+        ctx.fillRect(x + 5, y + 14, 2, 2); ctx.fillRect(x + 9, y + 14, 2, 2);
+        ctx.fillRect(x + 5, y + 3, 2, 9);
 
 // ==================== ESC/POS (Open Label style) ====================
 function toRaster() {
