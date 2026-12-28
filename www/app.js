@@ -253,11 +253,15 @@ function render(w, p, c) {
     ctx.fillStyle = "#000000";
     ctx.textBaseline = "middle";
 
-    ctx.font = "bold 17px sans-serif";
-    ctx.fillText(w, pos.wifi.x + xOff, pos.wifi.y + yOff);
+    // WiFi name
+var wifiSize = parseInt(document.getElementById("wifiSize") && document.getElementById("wifiSize").value) || 17;
+ctx.font = "bold " + wifiSize + "px sans-serif";
+ctx.fillText(w, pos.wifi.x + xOff, pos.wifi.y + yOff);
 
-    ctx.font = "bold 20px monospace";
-    ctx.fillText(p + "  " + c, pos.code.x + xOff, pos.code.y + yOff);
+// Package + Code
+var codeSize = parseInt(document.getElementById("codeSize") && document.getElementById("codeSize").value) || 20;
+ctx.font = "bold " + codeSize + "px monospace";
+ctx.fillText(p + "  " + c, pos.code.x + xOff, pos.code.y + yOff);
 
     var showCustom = document.getElementById("showCustom");
     var customTxt = document.getElementById("customTxt");
