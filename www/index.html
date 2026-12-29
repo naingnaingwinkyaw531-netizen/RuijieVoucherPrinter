@@ -87,71 +87,70 @@ input,select{width:100%;padding:9px;border-radius:8px;border:none;font-size:14px
       <input type="file" id="fi" accept=".csv,.xml,text/csv,text/xml" onchange="rdCsv(event)">
 
 
-    </div>
-  </div>
-<div class="row">
-  <div class="col">
-    <label>Voucher Code အရွယ်အစား:</label>
-      <input type="number" id="codeSize" value="20" min="10" max="60" oninput="draw()">
-
-      </div>
+        <!-- Voucher Code & Wi-Fi & Logo Size -->
     <div class="row">
       <div class="col">
-        <label>Wi-Fi နာမည် အရွယ်အစား (px):</label>
+        <label>Voucher Code အရွယ်အစား:</label>
+        <input type="number" id="codeSize" value="20" min="10" max="60" oninput="draw()">
+      </div>
+      <div class="col">
+        <label>Wi-Fi နာမည် အရွယ်အစား:</label>
         <input type="number" id="wifiSize" value="18" min="10" max="60" oninput="draw()">
       </div>
+    </div>
+
+    <div class="row">
       <div class="col">
         <label>Wi-Fi Logo အရွယ်အစား (%):</label>
         <input type="number" id="logoSize" value="100" min="50" max="300" step="10" oninput="draw()">
       </div>
+      <div class="col">
+        <label>QR အရွယ်အစား (px):</label>
+        <input type="number" id="qs" value="75" min="50" max="150" oninput="draw()">
+      </div>
     </div>
 
-  <div class="row">
-    <div class="col">
-      <label>Voucher Code (QR):</label>
-      <input type="text" id="cd" value="256423" oninput="draw()">
-    </div>
-    <div class="col">
-      <label>QR အရွယ်အစား (px):</label>
-      <input type="number" id="qs" value="75" oninput="draw()">
-    </div>
-  </div>
-<div class="row">
-  <div class="col">
-    <label>စာလုံးဒီဇိုင်း (Font Style):</label>
-    <select id="fontStyle" onchange="draw()">
-      <option value="modern" selected>1. Modern Clean (Sans-Serif)</option>
-      <option value="mono">2. Digital Code (Monospace)</option>
-      <option value="rounded">3. Bold Rounded (ခပ်ဝိုင်းဝိုင်း)</option>
-      <option value="tech">4. Cyber / Tech (စတုရန်းပုံစံ)</option>
-      <option value="classic">5. Classic Serif (ဂန္ထဝင်)</option>
-    </select>
-  </div>
-</div>
-
-  <!-- Custom Text -->
-  <div class="row">
-    <div class="col">
-      <label>စိတ်ကြိုက် စာသား (Custom Text):</label>
-      <input type="text" id="customTxt" value="Thank You" oninput="draw()">
-    </div>
-    <div class="col">
-      <label>Custom Text ပြမလား:</label>
-      <select id="showCustom" onchange="draw()">
-        <option value="1">ပြမည်</option>
-        <option value="0">မပြပါ</option>
-      </select>
-    </div>
-  </div>
-
-    <div class="canvas-wrap">
-      <canvas id="cv" width="384" height="96"></canvas>
+    <div class="row">
+      <div class="col">
+        <label>Voucher Code (QR):</label>
+        <input type="text" id="cd" value="256423" oninput="draw()">
+      </div>
+      <div class="col">
+        <label>စာလုံးဒီဇိုင်း (Font Style):</label>
+        <select id="fontStyle" onchange="draw()">
+          <option value="modern" selected>1. Modern Clean</option>
+          <option value="mono">2. Digital Code</option>
+          <option value="rounded">3. Bold Rounded</option>
+          <option value="tech">4. Cyber / Tech</option>
+          <option value="classic">5. Classic Serif</option>
+        </select>
+      </div>
     </div>
 
-    <!-- Select နှင့် မြှားခလုတ်များ -->
-    <div style="background:#0f172a; padding:10px; border-radius:8px; border:1px solid #38bdf8; margin-top:10px;">
+    <!-- Custom Text -->
+    <div class="row">
+      <div class="col">
+        <label>စိတ်ကြိုက် စာသား (Custom Text):</label>
+        <input type="text" id="customTxt" value="Thank You" oninput="draw()">
+      </div>
+      <div class="col">
+        <label>Custom Text ပြမလား:</label>
+        <select id="showCustom" onchange="draw()">
+          <option value="1">ပြမည်</option>
+          <option value="0">မပြပါ</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Voucher Preview စာရွက် (အပေါ်ပိုင်းတွင် ရှင်းလင်းစွာ မြင်ရန်) -->
+    <div style="margin-top:12px; background:#e2e8f0; padding:8px; border-radius:8px; border:2px solid #38bdf8;">
+      <canvas id="cv" width="384" height="96" style="width:100%; height:auto; display:block; background:#fff;"></canvas>
+    </div>
+
+    <!-- စာရွက်ကို ကြည့်ရင်း တစ်ခုချင်းစီ Select ရွေးပြီး မြှားခလုတ်ဖြင့် ရွှေ့ရန် -->
+    <div style="background:#0f172a; padding:10px; border-radius:8px; border:1px solid #38bdf8; margin-top:8px;">
       <div style="color:#38bdf8; font-weight:bold; font-size:12px; margin-bottom:6px; text-align:center;">
-        🎯 ရွှေ့လိုသည့်အရာကို ရွေးပါ:
+        🎯 အပေါ်ကစာရွက်ကို ကြည့်ပြီး ရွှေ့လိုသည့်အရာကို ရွေးပါ:
       </div>
       <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; margin-bottom:10px;">
         <button type="button" class="sel-btn" data-target="qr" onclick="selectItem('qr')" style="padding:7px 2px; border-radius:6px; border:1px solid #475569; background:#1e293b; color:#fff; font-size:11px;">QR Code</button>
@@ -163,17 +162,18 @@ input,select{width:100%;padding:9px;border-radius:8px;border:none;font-size:14px
       </div>
 
       <div style="display:flex; flex-direction:column; align-items:center; gap:5px;">
-        <button type="button" onclick="nudgeItem(0, -2)" style="width:60px; height:38px; font-size:16px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:6px;">⬆️</button>
+        <button type="button" onclick="nudgeItem(0, -2)" style="width:65px; height:38px; font-size:16px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:6px;">⬆️</button>
         <div style="display:flex; gap:10px; align-items:center;">
-          <button type="button" onclick="nudgeItem(-2, 0)" style="width:60px; height:38px; font-size:16px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:6px;">⬅️</button>
+          <button type="button" onclick="nudgeItem(-2, 0)" style="width:65px; height:38px; font-size:16px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:6px;">⬅️</button>
           <span id="selectedLabel" style="color:#fbbf24; font-weight:bold; font-size:12px; min-width:85px; text-align:center;">Voucher Code</span>
-          <button type="button" onclick="nudgeItem(2, 0)" style="width:60px; height:38px; font-size:16px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:6px;">➡️</button>
+          <button type="button" onclick="nudgeItem(2, 0)" style="width:65px; height:38px; font-size:16px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:6px;">➡️</button>
         </div>
-        <button type="button" onclick="nudgeItem(0, 2)" style="width:60px; height:38px; font-size:16px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:6px;">⬇️</button>
+        <button type="button" onclick="nudgeItem(0, 2)" style="width:65px; height:38px; font-size:16px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:6px;">⬇️</button>
       </div>
 
       <button type="button" class="btn-gray" onclick="rst()" style="margin-top:10px;">🔄 နေရာများ မူလအတိုင်း ပြန်စီမည်</button>
     </div>
+  </div> <!-- Section 2 (Design Card) ပိတ်သည့်နေရာ -->
 
 <!-- 3. Print Settings (Open Label style) -->
 <div class="card">
