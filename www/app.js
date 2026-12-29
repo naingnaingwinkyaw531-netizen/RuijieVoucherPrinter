@@ -679,3 +679,39 @@ function openFullPreview() {
     modal.insertAdjacentHTML("beforeend", footer);
     document.body.appendChild(modal);
 }
+// ==================== Select & Arrow Nudge Control ====================
+var currentSelected = "code";
+var itemNames = {
+    qr: "QR Code",
+    logo: "Wi-Fi Logo",
+    wifi: "Wi-Fi နာမည်",
+    pkg: "Package (1GB)",
+    code: "Voucher Code",
+    custom: "Custom Text"
+};
+
+function selectItem(target) {
+    currentSelected = target;
+    var label = document.getElementById("selectedLabel");
+    if (label) label.innerText = itemNames[target] || target;
+
+    var btns = document.querySelectorAll(".sel-btn");
+    btns.forEach(function (b) {
+        if (b.getAttribute("data-target") === target) {
+            b.style.background = "#0284c7";
+            b.style.border = "2px solid #38bdf8";
+            b.style.fontWeight = "bold";
+        } else {
+            b.style.background = "#0f172a";
+            b.style.border = "1px solid #475569";
+            b.style.fontWeight = "normal";
+        }
+    });
+}
+
+function nudgeItem(dx, dy) {
+    if (!pos[currentSelected] || !cv) return;
+    pos[currentSelected].x = Math.max(0, Math.min(cv.width - 10, pos[currentSelected].x + dx));
+    pos[currentSelected].y = Math.max(4, Math.min(cv.height - 4, pos[currentSelected].y + dy));
+    draw();
+}
