@@ -15,8 +15,9 @@ input,select{width:100%;padding:9px;border-radius:8px;border:none;font-size:14px
 .btn-blue{width:100%;padding:12px;background:#1976d2;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:bold;margin-top:4px}
 .btn-gray{width:100%;padding:10px;background:#5c6b73;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:bold}
 .btn-green{width:100%;padding:15px;background:#2e7d32;color:#fff;border:none;border-radius:8px;font-size:17px;font-weight:bold;margin-top:10px}
-.canvas-wrap{background:#e0e0e0;padding:10px;border-radius:8px;text-align:center;margin:8px 0}
-canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
+    .canvas-wrap{background:#e0e0e0;padding:8px;border-radius:8px;margin-top:6px;width:100%;box-sizing:border-box}
+    canvas{background:#fff;border:1px dashed #333;width:100% !important;height:auto !important;display:block}
+
 </style>
 </head>
 <body>
@@ -93,20 +94,17 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
     <label>Voucher Code အရွယ်အစား:</label>
       <input type="number" id="codeSize" value="20" min="10" max="60" oninput="draw()">
 
-
-  </div>
-  <div class="col">
-    <label>Wi-Fi နာမည် အရွယ်အစား:</label>
+      </div>
     <div class="row">
-  <div class="col">
-    <label>Wi-Fi နာမည် အရွယ်အစား (px):</label>
-    <input type="number" id="wifiSize" value="18" min="10" max="60" oninput="draw()">
-  </div>
-  <div class="col">
-    <label>Wi-Fi Logo အရွယ်အစား (%):</label>
-    <input type="number" id="logoSize" value="100" min="50" max="300" step="10" oninput="draw()">
-  </div>
-</div>
+      <div class="col">
+        <label>Wi-Fi နာမည် အရွယ်အစား (px):</label>
+        <input type="number" id="wifiSize" value="18" min="10" max="60" oninput="draw()">
+      </div>
+      <div class="col">
+        <label>Wi-Fi Logo အရွယ်အစား (%):</label>
+        <input type="number" id="logoSize" value="100" min="50" max="300" step="10" oninput="draw()">
+      </div>
+    </div>
 
   <div class="row">
     <div class="col">
@@ -146,13 +144,36 @@ canvas{background:#fff;border:1px dashed #333;touch-action:none;max-width:100%}
     </div>
   </div>
 
-  <label style="margin-top:6px">👆 QR နှင့် စာသားများကို လက်ဖြင့်ဖိဆွဲပြီး နေရာရွှေ့နိုင်ပါသည်</label>
-  <div class="canvas-wrap">
-    <canvas id="cv" width="384" height="96"></canvas>
-  </div>
+    <div class="canvas-wrap">
+      <canvas id="cv" width="384" height="96"></canvas>
+    </div>
 
-  <button type="button" class="btn-gray" onclick="rst()" style="margin-bottom:8px">🔄 နေရာများ မူလအတိုင်း ပြန်စီမည်</button>
-</div>
+    <!-- Select နှင့် မြှားခလုတ်များ -->
+    <div style="background:#0f172a; padding:10px; border-radius:8px; border:1px solid #38bdf8; margin-top:10px;">
+      <div style="color:#38bdf8; font-weight:bold; font-size:12px; margin-bottom:6px; text-align:center;">
+        🎯 ရွှေ့လိုသည့်အရာကို ရွေးပါ:
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; margin-bottom:10px;">
+        <button type="button" class="sel-btn" data-target="qr" onclick="selectItem('qr')" style="padding:7px 2px; border-radius:6px; border:1px solid #475569; background:#1e293b; color:#fff; font-size:11px;">QR Code</button>
+        <button type="button" class="sel-btn" data-target="logo" onclick="selectItem('logo')" style="padding:7px 2px; border-radius:6px; border:1px solid #475569; background:#1e293b; color:#fff; font-size:11px;">Wi-Fi Logo</button>
+        <button type="button" class="sel-btn" data-target="wifi" onclick="selectItem('wifi')" style="padding:7px 2px; border-radius:6px; border:1px solid #475569; background:#1e293b; color:#fff; font-size:11px;">Wi-Fi နာမည်</button>
+        <button type="button" class="sel-btn" data-target="pkg" onclick="selectItem('pkg')" style="padding:7px 2px; border-radius:6px; border:1px solid #475569; background:#1e293b; color:#fff; font-size:11px;">Package (1GB)</button>
+        <button type="button" class="sel-btn" data-target="code" onclick="selectItem('code')" style="padding:7px 2px; border-radius:6px; border:2px solid #38bdf8; background:#0284c7; color:#fff; font-weight:bold; font-size:11px;">Voucher Code</button>
+        <button type="button" class="sel-btn" data-target="custom" onclick="selectItem('custom')" style="padding:7px 2px; border-radius:6px; border:1px solid #475569; background:#1e293b; color:#fff; font-size:11px;">Custom Text</button>
+      </div>
+
+      <div style="display:flex; flex-direction:column; align-items:center; gap:5px;">
+        <button type="button" onclick="nudgeItem(0, -2)" style="width:60px; height:38px; font-size:16px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:6px;">⬆️</button>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button type="button" onclick="nudgeItem(-2, 0)" style="width:60px; height:38px; font-size:16px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:6px;">⬅️</button>
+          <span id="selectedLabel" style="color:#fbbf24; font-weight:bold; font-size:12px; min-width:85px; text-align:center;">Voucher Code</span>
+          <button type="button" onclick="nudgeItem(2, 0)" style="width:60px; height:38px; font-size:16px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:6px;">➡️</button>
+        </div>
+        <button type="button" onclick="nudgeItem(0, 2)" style="width:60px; height:38px; font-size:16px; background:#334155; color:#fff; border:1px solid #64748b; border-radius:6px;">⬇️</button>
+      </div>
+
+      <button type="button" class="btn-gray" onclick="rst()" style="margin-top:10px;">🔄 နေရာများ မူလအတိုင်း ပြန်စီမည်</button>
+    </div>
 
 <!-- 3. Print Settings (Open Label style) -->
 <div class="card">
