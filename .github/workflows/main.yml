@@ -34,7 +34,10 @@ jobs:
           cordova platform add android
           cordova plugin add cordova-plugin-bluetooth-serial
           cordova plugin add cordova-plugin-android-permissions
-
+          cordova plugin add cordova-plugin-bluetooth-serial
+          cordova plugin add cordova-plugin-android-permissions
+          cordova plugin add cordova-plugin-advanced-http
+          
       - name: Add Android 12+ Bluetooth Permissions
         run: |
           MANIFEST="app_build/platforms/android/app/src/main/AndroidManifest.xml"
