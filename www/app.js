@@ -715,3 +715,53 @@ function nudgeItem(dx, dy) {
     pos[currentSelected].y = Math.max(4, Math.min(cv.height - 4, pos[currentSelected].y + dy));
     draw();
 }
+// ==================== Ruijie Cloud Direct Integration ====================
+function toggleRuijieBox() {
+    var box = document.getElementById("ruijieBox");
+    if (!box) return;
+    box.style.display = (box.style.display === "none") ? "block" : "none";
+}
+
+// Ruijie စာမျက်နှာမှ Copy ကူးလာသော Voucher Code များကို အလိုအလျောက် ဆွဲထုတ်ခြင်း
+async function pasteFromClipboard() {
+    try {
+        var text = await navigator.clipboard.readText();
+        if (!text || !text.trim()) {
+            alert("⚠️ Clipboard ထဲတွင် စာသားမရှိပါ။ Ruijie ဇယားထဲမှ Voucher Code များကို အရင် Select မှတ်ပြီး Copy ကူးပါ။");
+            return;
+        }
+        // စာသားထဲမှ ဂဏန်း/အက္ခရာ ၅ လုံးမှ ၁၂ လုံးကြား Voucher Code များကို အလိုအလျောက် စစ်ထုတ်မည်
+        var tokens = text.split(/[\s,;\t\r\n]+/);
+        var found = [];
+        for (var i = 0; i < tokens.length; i++) {
+            var t = tokens[i].replace(/"/g, "").trim();
+            // User Group (1GB, 1Day) နှင့် Header စာသားများကို ချန်လှပ်မည်
+            if (/^[a-zA-Z0-9]{5,12}$/.test(t) && !/^(voucher|status|unused|used|total|active|expire|1gb|1day|30days)$/i.test(t)) {
+                if (found.indexOf(t) === -1) found.push(t);
+            }
+        }
+
+        if (found.length > 0) {
+            csv = found;
+            document.getElementById("cd").value = csv[0];
+            draw();
+            document.getElementById("ruijieBox").style.display = "none";
+            alert("✅ Ruijie မှ Voucher Code (" + csv.length + ") ခု အောင်မြင်စွာ ထည့်သွင်းပြီးပါပြီ!");
+        } else {
+            alert("⚠️ Copy ကူးထားသော စာသားထဲတွင် Voucher Code ပုံစံ မတွေ့ပါ။");
+        }
+    } catch (err) {
+        // Clipboard permission မရပါက စာသားထည့်ရန် Box ဖွင့်ပေးမည်
+        var manual = prompt("Ruijie မှ Copy ကူးထားသော Voucher Code များကို ဒီမှာ Paste ချပါ:");
+        if (manual) {
+            var lines = manual.split(/[\s,;\t\r\n]+/).filter(function(x) { return x.trim().length >= 4; });
+            if (lines.length > 0) {
+                csv = lines;
+                document.getElementById("cd").value = csv[0];
+                draw();
+                document.getElementById("ruijieBox").style.display = "none";
+                alert("✅ Voucher (" + csv.length + ") ခု ထည့်သွင်းပြီးပါပြီ!");
+            }
+        }
+    }
+}
