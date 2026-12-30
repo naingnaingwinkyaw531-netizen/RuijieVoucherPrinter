@@ -630,14 +630,6 @@ function prn() {
     next();
 }
 
-document.addEventListener("DOMContentLoaded", function () {
-    init();
-    setupTouch();
-});
-document.addEventListener("deviceready", function () {
-    init();
-    setupTouch();
-});
 function openFullPreview() {
     if (!cv) return;
     var w = document.getElementById("wf").value || "SAN";
@@ -645,7 +637,6 @@ function openFullPreview() {
     var origCode = document.getElementById("cd").value || "u8qqef5";
     var list = (csv && csv.length > 0) ? csv : [origCode];
 
-    // Preview Modal အဟောင်းရှိရင် အရင်ဖျက်မည်
     var oldModal = document.getElementById("fullPreviewModal");
     if (oldModal) oldModal.remove();
 
@@ -669,7 +660,6 @@ function openFullPreview() {
         paperRoll.appendChild(img);
     }
 
-    // မူလ Preview ကို ပြန်ထားမည်
     render(w, p, origCode);
 
     var footer = '<button type="button" onclick="document.getElementById(\'fullPreviewModal\').remove(); prn();" style="margin-top:10px; width:100%; padding:14px; background:#10b981; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:16px;">🖨️ အတည်ပြုပြီး Print ထုတ်မည်</button>';
@@ -679,6 +669,7 @@ function openFullPreview() {
     modal.insertAdjacentHTML("beforeend", footer);
     document.body.appendChild(modal);
 }
+
 // ==================== Select & Arrow Nudge Control ====================
 var currentSelected = "code";
 var itemNames = {
@@ -715,56 +706,7 @@ function nudgeItem(dx, dy) {
     pos[currentSelected].y = Math.max(4, Math.min(cv.height - 4, pos[currentSelected].y + dy));
     draw();
 }
-// ==================== Ruijie Cloud Direct Integration ====================
-function toggleRuijieBox() {
-    var box = document.getElementById("ruijieBox");
-    if (!box) return;
-    box.style.display = (box.style.display === "none") ? "block" : "none";
-}
 
-// Ruijie စာမျက်နှာမှ Copy ကူးလာသော Voucher Code များကို အလိုအလျောက် ဆွဲထုတ်ခြင်း
-async function pasteFromClipboard() {
-    try {
-        var text = await navigator.clipboard.readText();
-        if (!text || !text.trim()) {
-            alert("⚠️ Clipboard ထဲတွင် စာသားမရှိပါ။ Ruijie ဇယားထဲမှ Voucher Code များကို အရင် Select မှတ်ပြီး Copy ကူးပါ။");
-            return;
-        }
-        // စာသားထဲမှ ဂဏန်း/အက္ခရာ ၅ လုံးမှ ၁၂ လုံးကြား Voucher Code များကို အလိုအလျောက် စစ်ထုတ်မည်
-        var tokens = text.split(/[\s,;\t\r\n]+/);
-        var found = [];
-        for (var i = 0; i < tokens.length; i++) {
-            var t = tokens[i].replace(/"/g, "").trim();
-            // User Group (1GB, 1Day) နှင့် Header စာသားများကို ချန်လှပ်မည်
-            if (/^[a-zA-Z0-9]{5,12}$/.test(t) && !/^(voucher|status|unused|used|total|active|expire|1gb|1day|30days)$/i.test(t)) {
-                if (found.indexOf(t) === -1) found.push(t);
-            }
-        }
-
-        if (found.length > 0) {
-            csv = found;
-            document.getElementById("cd").value = csv[0];
-            draw();
-            document.getElementById("ruijieBox").style.display = "none";
-            alert("✅ Ruijie မှ Voucher Code (" + csv.length + ") ခု အောင်မြင်စွာ ထည့်သွင်းပြီးပါပြီ!");
-        } else {
-            alert("⚠️ Copy ကူးထားသော စာသားထဲတွင် Voucher Code ပုံစံ မတွေ့ပါ။");
-        }
-    } catch (err) {
-        // Clipboard permission မရပါက စာသားထည့်ရန် Box ဖွင့်ပေးမည်
-        var manual = prompt("Ruijie မှ Copy ကူးထားသော Voucher Code များကို ဒီမှာ Paste ချပါ:");
-        if (manual) {
-            var lines = manual.split(/[\s,;\t\r\n]+/).filter(function(x) { return x.trim().length >= 4; });
-            if (lines.length > 0) {
-                csv = lines;
-                document.getElementById("cd").value = csv[0];
-                draw();
-                document.getElementById("ruijieBox").style.display = "none";
-                alert("✅ Voucher (" + csv.length + ") ခု ထည့်သွင်းပြီးပါပြီ!");
-            }
-        }
-    }
-}
 // ==================== Ruijie Cloud In-App Browser Integration ====================
 function openRuijiePortal() {
     var st = document.getElementById("rjStatus");
@@ -777,73 +719,56 @@ function openRuijiePortal() {
 
     st.innerHTML = "⏳ Ruijie Cloud ဖွင့်နေပါသည်...";
 
-    // Browser အစစ်ဖြင့် Ruijie Cloud ကို ဖွင့်မည် (တစ်ခါ Login ဝင်ထားရင် အမြဲမှတ်ထားပေးမည်)
     var ref = cordova.InAppBrowser.open(
         targetUrl,
         "_blank",
         "location=yes,clearcache=no,clearsessioncache=no,toolbarcolor=#0f172a,navigationbuttoncolor=#38bdf8,closebuttoncolor=#ef4444,closebuttoncaption=✕ ပိတ်မည်"
     );
 
-    // စာမျက်နှာ ပွင့်လာတိုင်း အပေါ်ထိပ်တွင် "📥 Voucher Code များ ဆွဲယူမည်" ခလုတ် အလိုအလျောက် ထည့်ပေးမည်
     ref.addEventListener("loadstop", function () {
-        var injectScript = `
-            (function() {
-                if (document.getElementById('rjGrabBar')) return;
-                var bar = document.createElement('div');
-                bar.id = 'rjGrabBar';
-                bar.style.cssText = 'position:fixed; bottom:15px; right:15px; z-index:999999; display:flex; gap:8px; box-shadow:0 4px 12px rgba(0,0,0,0.4);';
-                
-                var btn = document.createElement('button');
-                btn.innerText = '📥 Code များ ဆွဲယူပြီး Print မည်';
-                btn.style.cssText = 'padding:14px 18px; background:#10b981; color:#fff; border:2px solid #fff; border-radius:30px; font-weight:bold; font-size:14px; cursor:pointer;';
-                
-                btn.onclick = function() {
-                    var cells = document.querySelectorAll('table td, .el-table__row td, span, div');
-                    var codes = [];
-                    var pkgName = '';
-                    
-                    // လက်ရှိ ရွေးထားသော User Group နာမည်ကို ရှာမည်
-                    var groupInput = document.querySelector('input[placeholder*="Group"], .el-select input');
-                    if (groupInput && groupInput.value) pkgName = groupInput.value.trim();
-
-                    // ဇယားထဲမှ Voucher Code များကို စစ်ထုတ်မည်
-                    var rows = document.querySelectorAll('table tbody tr, .el-table__body-wrapper tr');
-                    rows.forEach(function(tr) {
-                        var tds = tr.querySelectorAll('td');
-                        if (tds.length > 0) {
-                            var txt = tds[0].innerText.trim();
-                            if (/^[a-zA-Z0-9]{5,12}$/.test(txt) && codes.indexOf(txt) === -1) {
-                                codes.push(txt);
-                            }
-                            if (!pkgName && tds.length > 1) {
-                                var gTxt = tds[1].innerText.trim();
-                                if (gTxt && gTxt.length < 15) pkgName = gTxt;
-                            }
-                        }
-                    });
-
-                    // ဇယားမတွေ့ပါက စာမျက်နှာပေါ်မှ Code ပုံစံများကို ရှာမည်
-                    if (codes.length === 0) {
-                        var allTxt = document.body.innerText.split(/[\\s,\\n]+/);
-                        allTxt.forEach(function(w) {
-                            w = w.trim();
-                            if (/^[a-zA-Z0-9]{6,10}$/.test(w) && !/^(Status|Unused|Active|Action|Delete|Export|Search|Group|Device|System)$/i.test(w)) {
-                                if (codes.indexOf(w) === -1) codes.push(w);
-                            }
-                        });
-                    }
-
-                    // ရလာသော Data များကို Hash URL မှတဆင့် Main App သို့ ပြန်ပို့မည်
-                    window.location.hash = 'RJVOUCHER=' + encodeURIComponent(JSON.stringify({ codes: codes, pkg: pkgName }));
-                };
-                bar.appendChild(btn);
-                document.body.appendChild(bar);
-            })();
-        `;
+        var injectScript =
+            "(function() {" +
+            "  if (document.getElementById('rjGrabBar')) return;" +
+            "  var bar = document.createElement('div');" +
+            "  bar.id = 'rjGrabBar';" +
+            "  bar.style.cssText = 'position:fixed; bottom:15px; right:15px; z-index:999999; box-shadow:0 4px 12px rgba(0,0,0,0.4);';" +
+            "  var btn = document.createElement('button');" +
+            "  btn.innerText = '📥 Code များ ဆွဲယူပြီး Print မည်';" +
+            "  btn.style.cssText = 'padding:14px 18px; background:#10b981; color:#fff; border:2px solid #fff; border-radius:30px; font-weight:bold; font-size:14px;';" +
+            "  btn.onclick = function() {" +
+            "    var codes = [];" +
+            "    var pkgName = '';" +
+            "    var groupInput = document.querySelector('input[placeholder*=\"Group\"], .el-select input');" +
+            "    if (groupInput && groupInput.value) pkgName = groupInput.value.trim();" +
+            "    var rows = document.querySelectorAll('table tbody tr, .el-table__body-wrapper tr');" +
+            "    rows.forEach(function(tr) {" +
+            "      var tds = tr.querySelectorAll('td');" +
+            "      if (tds.length > 0) {" +
+            "        var txt = tds[0].innerText.trim();" +
+            "        if (/^[a-zA-Z0-9]{5,12}$/.test(txt) && codes.indexOf(txt) === -1) codes.push(txt);" +
+            "        if (!pkgName && tds.length > 1) {" +
+            "          var gTxt = tds[1].innerText.trim();" +
+            "          if (gTxt && gTxt.length < 15) pkgName = gTxt;" +
+            "        }" +
+            "      }" +
+            "    });" +
+            "    if (codes.length === 0) {" +
+            "      var allTxt = document.body.innerText.split(/[\\s,\\n]+/);" +
+            "      allTxt.forEach(function(w) {" +
+            "        w = w.trim();" +
+            "        if (/^[a-zA-Z0-9]{6,10}$/.test(w) && !/^(Status|Unused|Active|Action|Delete|Export|Search|Group|Device|System)$/i.test(w)) {" +
+            "          if (codes.indexOf(w) === -1) codes.push(w);" +
+            "        }" +
+            "      });" +
+            "    }" +
+            "    window.location.hash = 'RJVOUCHER=' + encodeURIComponent(JSON.stringify({ codes: codes, pkg: pkgName }));" +
+            "  };" +
+            "  bar.appendChild(btn);" +
+            "  document.body.appendChild(bar);" +
+            "})();";
         ref.executeScript({ code: injectScript });
     });
 
-    // ခလုတ်နှိပ်လိုက်သည့်အခါ Voucher Code များကို ဖမ်းယူပြီး Browser ကို ပိတ်ပေးမည်
     ref.addEventListener("loadstart", function (event) {
         if (event.url && event.url.indexOf("#RJVOUCHER=") !== -1) {
             var raw = decodeURIComponent(event.url.split("#RJVOUCHER=")[1]);
@@ -869,3 +794,12 @@ function openRuijiePortal() {
     });
 }
 
+// ==================== Start ====================
+document.addEventListener("DOMContentLoaded", function () {
+    init();
+    setupTouch();
+});
+document.addEventListener("deviceready", function () {
+    init();
+    setupTouch();
+});
