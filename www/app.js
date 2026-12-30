@@ -765,3 +765,176 @@ async function pasteFromClipboard() {
         }
     }
 }
+// ==================== Ruijie Cloud Direct API Integration ====================
+var RJ_BASE = "https://ruijienetworks.com";
+var rjToken = "";
+var rjGroupId = "";
+var rjUserGroups = [];
+
+// App ဖွင့်လျှင် သိမ်းထားသော Email/Password ပြန်ဖြည့်ပေးမည်
+document.addEventListener("DOMContentLoaded", function () {
+    if (localStorage.getItem("rj_email") && document.getElementById("rjEmail")) {
+        document.getElementById("rjEmail").value = localStorage.getItem("rj_email");
+    }
+    if (localStorage.getItem("rj_pass") && document.getElementById("rjPass")) {
+        document.getElementById("rjPass").value = localStorage.getItem("rj_pass");
+    }
+});
+
+// Cordova HTTP သို့မဟုတ် Fetch ဖြင့် API ခေါ်မည့် Helper
+function rjRequest(method, url, bodyData, headers) {
+    return new Promise(function (resolve, reject) {
+        if (window.cordova && cordova.plugin && cordova.plugin.http) {
+            cordova.plugin.http.setDataSerializer("json");
+            var opts = {
+                method: method,
+                data: bodyData || {},
+                headers: Object.assign({ "Content-Type": "application/json" }, headers || {})
+            };
+            cordova.plugin.http.sendRequest(url, opts, function (res) {
+                try {
+                    resolve(typeof res.data === "string" ? JSON.parse(res.data) : res.data);
+                } catch (e) { resolve(res.data); }
+            }, function (err) {
+                reject(err.error || "Network Error");
+            });
+        } else {
+            fetch(url, {
+                method: method,
+                headers: Object.assign({ "Content-Type": "application/json" }, headers || {}),
+                body: method === "POST" ? JSON.stringify(bodyData) : undefined
+            })
+            .then(function (r) { return r.json(); })
+            .then(resolve)
+            .catch(reject);
+        }
+    });
+}
+
+// ၁။ Ruijie Login ဝင်ပြီး Project နှင့် User Group စာရင်းများ ဆွဲထုတ်ခြင်း
+async function rjLoginAndLoadGroups() {
+    var email = document.getElementById("rjEmail").value.trim();
+    var pass = document.getElementById("rjPass").value;
+    var st = document.getElementById("rjStatus");
+
+    if (!email || !pass) {
+        alert("⚠️ Ruijie Email နှင့် Password ထည့်ပါ");
+        return;
+    }
+
+    localStorage.setItem("rj_email", email);
+    localStorage.setItem("rj_pass", pass);
+    st.innerHTML = "⏳ Ruijie Cloud သို့ ချိတ်ဆက်နေပါသည်...";
+
+    try {
+        // Step 1: Login
+        var loginRes = await rjRequest("POST", RJ_BASE + "/login", {
+            userName: email,
+            password: pass
+        });
+
+        if (!loginRes || (loginRes.code !== 0 && !loginRes.access_token && !loginRes.token)) {
+            st.innerHTML = "❌ Login မအောင်မြင်ပါ: " + (loginRes.msg || "Email/Password စစ်ဆေးပါ");
+            return;
+        }
+        rjToken = loginRes.access_token || loginRes.token || (loginRes.data && loginRes.data.token) || "";
+        var authHeader = rjToken ? { "Authorization": "Bearer " + rjToken } : {};
+
+        // Step 2: Project / Network Group ID ရှာမည်
+        st.innerHTML = "⏳ Project နှင့် User Group များ ရှာဖွေနေသည်...";
+        var projRes = await rjRequest("GET", RJ_BASE + "/api/project/list", null, authHeader);
+        var groups = (projRes && projRes.data && projRes.data.list) || (projRes && projRes.list) || [];
+        if (groups.length > 0) {
+            rjGroupId = groups[0].groupId || groups[0].id;
+        }
+
+        // Step 3: User Group စာရင်း (1GB, 1Day စသည်) ဆွဲထုတ်မည်
+        var ugUrl = RJ_BASE + "/api/auth/userGroup/list" + (rjGroupId ? ("?groupId=" + rjGroupId) : "");
+        var ugRes = await rjRequest("GET", ugUrl, null, authHeader);
+        rjUserGroups = (ugRes && ugRes.data && ugRes.data.list) || (ugRes && ugRes.list) || [];
+
+        var sel = document.getElementById("rjGroupSelect");
+        sel.innerHTML = "";
+
+        if (rjUserGroups.length > 0) {
+            for (var i = 0; i < rjUserGroups.length; i++) {
+                var g = rjUserGroups[i];
+                var opt = document.createElement("option");
+                opt.value = g.id || g.groupId;
+                opt.textContent = g.name || g.groupName || ("Group " + (i + 1));
+                opt.setAttribute("data-name", opt.textContent);
+                sel.appendChild(opt);
+            }
+            document.getElementById("rjVoucherPanel").style.display = "block";
+            onRjGroupChange();
+            st.innerHTML = "✅ ချိတ်ဆက်ပြီးပါပြီ! User Group (" + rjUserGroups.length + ") ခု တွေ့ရှိပါသည်။";
+        } else {
+            st.innerHTML = "⚠️ User Group မတွေ့ပါ (သို့မဟုတ်) Ruijie တွင် Captcha လုံခြုံရေး ခံနေပါသည်။";
+        }
+    } catch (err) {
+        st.innerHTML = "❌ ချိတ်ဆက်မှု မအောင်မြင်ပါ: " + err;
+    }
+}
+
+// User Group ပြောင်းရွေးလျှင် Voucher ပေါ်က Package စာသား (1GB) ကိုပါ အလိုအလျောက် ပြောင်းပေးမည်
+function onRjGroupChange() {
+    var sel = document.getElementById("rjGroupSelect");
+    if (!sel || sel.selectedIndex < 0) return;
+    var gName = sel.options[sel.selectedIndex].getAttribute("data-name");
+    if (gName && document.getElementById("pk")) {
+        document.getElementById("pk").value = gName;
+        draw();
+    }
+}
+
+// ၂။ ရွေးထားသော User Group နှင့် အစောင်ရေအတိုင်း Voucher အသစ် Create လုပ်ခြင်း
+async function rjGenerateVouchers(autoPrint) {
+    var sel = document.getElementById("rjGroupSelect");
+    var count = parseInt(document.getElementById("rjCount").value) || 10;
+    var st = document.getElementById("rjStatus");
+
+    if (!sel || !sel.value) return;
+    var ugId = sel.value;
+    var gName = sel.options[sel.selectedIndex].getAttribute("data-name") || "1GB";
+    var authHeader = rjToken ? { "Authorization": "Bearer " + rjToken } : {};
+
+    st.innerHTML = "⏳ " + gName + " Voucher (" + count + ") စောင် ထုတ်ယူနေပါသည်...";
+
+    try {
+        var createUrl = RJ_BASE + "/api/auth/voucher/create" + (rjGroupId ? ("?groupId=" + rjGroupId) : "");
+        var res = await rjRequest("POST", createUrl, {
+            userGroupId: ugId,
+            quantity: count,
+            count: count
+        }, authHeader);
+
+        var createdList = (res && res.data && res.data.list) || (res && res.data) || (res && res.list) || [];
+        var newCodes = [];
+
+        if (Array.isArray(createdList)) {
+            for (var i = 0; i < createdList.length; i++) {
+                var item = createdList[i];
+                var code = typeof item === "string" ? item : (item.voucherCode || item.code || item.userName);
+                if (code) newCodes.push(code);
+            }
+        }
+
+        if (newCodes.length > 0) {
+            csv = newCodes;
+            document.getElementById("pk").value = gName;
+            document.getElementById("cd").value = csv[0];
+            draw();
+            st.innerHTML = "✅ " + gName + " Voucher (" + csv.length + ") စောင် ထုတ်ပြီးပါပြီ!";
+
+            if (autoPrint) {
+                prn(); // တစ်ခါတည်း Printer ဖြင့် တန်းထုတ်မည်
+            } else if (typeof openFullPreview === "function") {
+                openFullPreview(); // Print Preview အရင်ပြမည်
+            }
+        } else {
+            st.innerHTML = "⚠️ Voucher ထုတ်၍မရပါ: " + (res.msg || "Response Error");
+        }
+    } catch (err) {
+        st.innerHTML = "❌ Voucher ထုတ်ရာတွင် Error ဖြစ်နေသည်: " + err;
+    }
+}
