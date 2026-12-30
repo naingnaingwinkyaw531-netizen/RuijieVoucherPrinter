@@ -21,19 +21,18 @@ input,select{width:100%;padding:9px;border-radius:8px;border:none;font-size:14px
 </style>
 </head>
 <body>
-<!-- 0. Ruijie Cloud API Direct Auto-Create -->
+<!-- 0. Ruijie Cloud Direct Browser Integration -->
 <div class="card" style="border: 1px solid #38bdf8;">
   <h2>🌐 Ruijie Cloud မှ တိုက်ရိုက်ထုတ်မည်</h2>
-  
-  <div class="row">
-    <div class="col">
-      <label>Ruijie Email / Username:</label>
-      <input type="text" id="rjEmail" placeholder="example@gmail.com">
-    </div>
-    <div class="col">
-      <label>Ruijie Password:</label>
-      <input type="password" id="rjPass" placeholder="••••••••">
-    </div>
+  <p style="font-size:12px; color:#cbd5e1; margin:4px 0 10px 0;">
+    Ruijie ထဲဝင်ပြီး User Group အလိုက် Voucher ထုတ်ကာ Code များကို တိုက်ရိုက်ဆွဲယူနိုင်ပါသည်။
+  </p>
+  <button type="button" onclick="openRuijiePortal()" style="width:100%; padding:13px; background:#0284c7; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:14px;">
+    🚀 Ruijie Cloud ဖွင့်ပြီး Voucher ထုတ်မည်
+  </button>
+  <div id="rjStatus" style="font-size:12px; color:#38bdf8; margin-top:6px;"></div>
+</div>
+
   </div>
 
   <button type="button" onclick="rjLoginAndLoadGroups()" style="width:100%; margin-top:8px; padding:11px; background:#0284c7; color:#fff; border:none; border-radius:8px; font-weight:bold;">
