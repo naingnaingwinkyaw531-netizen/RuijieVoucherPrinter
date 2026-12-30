@@ -37,6 +37,10 @@ jobs:
           cordova plugin add cordova-plugin-bluetooth-serial
           cordova plugin add cordova-plugin-android-permissions
           cordova plugin add cordova-plugin-advanced-http
+                    cordova plugin add cordova-plugin-bluetooth-serial
+          cordova plugin add cordova-plugin-android-permissions
+          cordova plugin add cordova-plugin-advanced-http
+          cordova plugin add cordova-plugin-inappbrowser
           
       - name: Add Android 12+ Bluetooth Permissions
         run: |
