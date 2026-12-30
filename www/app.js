@@ -312,8 +312,15 @@ function getFontFamily() {
 
 function render(w, p, c) {
     if (!cv || !ctx) return;
-    var h = hPx();
-    var q = parseInt(document.getElementById("qs").value) || 75;
+    var h = 96;
+    var szEl = document.getElementById("sz");
+    if (szEl) {
+        var m = szEl.value === "custom" ? (parseFloat(document.getElementById("cMm") && document.getElementById("cMm").value) || 15) : parseFloat(szEl.value);
+        h = Math.max(70, Math.round((m || 12) * 8));
+    }
+
+    var qsEl = document.getElementById("qs");
+    var q = (qsEl && parseInt(qsEl.value)) || 75;
     cv.width = 384;
     cv.height = h;
 
@@ -322,25 +329,37 @@ function render(w, p, c) {
 
     var xOff = (parseFloat(document.getElementById("xOffset") && document.getElementById("xOffset").value) || 0) * 8;
     var yOff = (parseFloat(document.getElementById("yOffset") && document.getElementById("yOffset").value) || 0) * 8;
-    var ff = getFontFamily();
+    var ff = (typeof getFontFamily === "function") ? getFontFamily() : "sans-serif";
 
-    drawQr(c, pos.qr.x + xOff, pos.qr.y + yOff, q);
-    drawLogo(document.getElementById("lg").value, pos.logo.x + xOff, pos.logo.y + yOff);
+    // QR Code ဆွဲမည်
+    if (typeof drawQr === "function") {
+        drawQr(c, pos.qr.x + xOff, pos.qr.y + yOff, q);
+    }
+
+    // Logo ဆွဲမည်
+    var lgEl = document.getElementById("lg");
+    if (lgEl && typeof drawLogo === "function") {
+        drawLogo(lgEl.value, pos.logo.x + xOff, pos.logo.y + yOff);
+    }
 
     ctx.fillStyle = "#000000";
     ctx.textBaseline = "middle";
 
-    var wifiSize = parseInt(document.getElementById("wifiSize") && document.getElementById("wifiSize").value) || 17;
+    // 1. WiFi Name
+    var wifiSize = (document.getElementById("wifiSize") && parseInt(document.getElementById("wifiSize").value)) || 18;
     ctx.font = "bold " + wifiSize + "px " + ff;
     ctx.fillText(w, pos.wifi.x + xOff, pos.wifi.y + yOff);
 
-    var codeSize = parseInt(document.getElementById("codeSize") && document.getElementById("codeSize").value) || 20;
+    // 2. Package (1GB)
+    var codeSize = (document.getElementById("codeSize") && parseInt(document.getElementById("codeSize").value)) || 20;
     ctx.font = "bold " + Math.max(12, codeSize - 2) + "px " + ff;
     ctx.fillText(p, pos.pkg.x + xOff, pos.pkg.y + yOff);
 
+    // 3. Voucher Code
     ctx.font = "bold " + codeSize + "px " + ff;
     ctx.fillText(c, pos.code.x + xOff, pos.code.y + yOff);
 
+    // 4. Custom Text
     var showCustom = document.getElementById("showCustom");
     var customTxt = document.getElementById("customTxt");
     if (showCustom && showCustom.value === "1" && customTxt && customTxt.value) {
@@ -348,6 +367,7 @@ function render(w, p, c) {
         ctx.fillText(customTxt.value, pos.custom.x + xOff, pos.custom.y + yOff);
     }
 
+    // Cut line
     ctx.font = "11px monospace";
     ctx.fillText("- - - - - - - - - - - - - - - - - -", 6, h - 3);
 }
