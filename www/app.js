@@ -597,36 +597,55 @@ listDiv.appendChild(card);
 }
 render(w, p, origCode || csv[0]);
 }
-function openFullPreview() {
-if (!cv) return;
-var w = document.getElementById("wf").value || "SAN";
-var p = document.getElementById("pk").value || "1GB";
-var origCode = document.getElementById("cd").value || "256423";
-var list = (csv && csv.length > 0) ? csv : [origCode];
-var oldModal = document.getElementById("fullPreviewModal");
-if (oldModal) oldModal.remove();
-var modal = document.createElement("div");
-modal.id = "fullPreviewModal";
-modal.style.cssText = "position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:9999; display:flex; flex-direction:column; padding:15px; box-sizing:border-box;";
-var header = '' +
-'📄 Print Preview (' + list.length + ' စောင်)' +
-'✕ ပိတ်မည်' +
-'';
-var paperRoll = document.createElement("div");
-paperRoll.style.cssText = "flex:1; overflow-y:auto; background:#cbd5e1; padding:15px; border-radius:8px; display:flex; flex-direction:column; align-items:center;";
-for (var i = 0; i < list.length; i++) {
-render(w, p, list[i]);
-var img = document.createElement("img");
-img.src = cv.toDataURL("image/png");
-img.style.cssText = "width:100%; max-width:340px; background:#fff; display:block; box-shadow:0 2px 5px rgba(0,0,0,0.2);";
-paperRoll.appendChild(img);
+function closeFullPreview() {
+    var modal = document.getElementById("fullPreviewModal");
+    if (modal) modal.remove();
 }
-render(w, p, origCode);
-var footer = '🖨️ အတည်ပြုပြီး Print ထုတ်မည်';
-modal.innerHTML = header;
-modal.appendChild(paperRoll);
-modal.insertAdjacentHTML("beforeend", footer);
-document.body.appendChild(modal);
+
+function openFullPreview() {
+    if (!cv) return;
+    var w = document.getElementById("wf").value || "SAN";
+    var p = document.getElementById("pk").value || "1GB";
+    var origCode = document.getElementById("cd").value || "256423";
+    var list = (csv && csv.length > 0) ? csv : [origCode];
+
+    closeFullPreview();
+
+    var modal = document.createElement("div");
+    modal.id = "fullPreviewModal";
+    modal.style.cssText = "position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(15,23,42,0.95); z-index:99999; display:flex; flex-direction:column; padding:16px; box-sizing:border-box;";
+
+    // Top Header Bar with Big Close Button
+    var topBar = document.createElement("div");
+    topBar.style.cssText = "display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding-top:10px;";
+    topBar.innerHTML =
+        '<span style="color:#38bdf8; font-weight:bold; font-size:16px;">📄 Print Preview (' + list.length + ' စောင်)</span>' +
+        '<button type="button" onclick="closeFullPreview()" style="background:#ef4444; color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:bold; font-size:14px;">✕ ပိတ်မည်</button>';
+
+    // Scrollable Paper Area
+    var paperRoll = document.createElement("div");
+    paperRoll.style.cssText = "flex:1; overflow-y:auto; background:#cbd5e1; padding:14px; border-radius:10px; display:flex; flex-direction:column; align-items:center; gap:4px;";
+
+    for (var i = 0; i < list.length; i++) {
+        render(w, p, list[i]);
+        var img = document.createElement("img");
+        img.src = cv.toDataURL("image/png");
+        img.style.cssText = "width:100%; max-width:340px; background:#fff; display:block; box-shadow:0 2px 6px rgba(0,0,0,0.25);";
+        paperRoll.appendChild(img);
+    }
+    render(w, p, origCode);
+
+    // Bottom Action Buttons
+    var bottomBar = document.createElement("div");
+    bottomBar.style.cssText = "display:flex; gap:10px; margin-top:12px;";
+    bottomBar.innerHTML =
+        '<button type="button" onclick="closeFullPreview()" style="flex:1; padding:14px; background:#475569; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:15px;">နောက်သို့</button>' +
+        '<button type="button" onclick="closeFullPreview(); prn();" style="flex:2; padding:14px; background:#10b981; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:15px;">🖨️ Print ထုတ်မည်</button>';
+
+    modal.appendChild(topBar);
+    modal.appendChild(paperRoll);
+    modal.appendChild(bottomBar);
+    document.body.appendChild(modal);
 }
 // ==================== Batch Print ====================
 function prn() {
