@@ -302,13 +302,21 @@ ctx.beginPath(); ctx.arc(x + 18, y + 11.5, 1.5, 0, 6.28); ctx.fill();
 ctx.restore();
 }
 function getFontFamily() {
-var st = document.getElementById("fontStyle") ? document.getElementById("fontStyle").value : "modern";
-if (st === "mono") return "'Courier New', monospace";
-if (st === "rounded") return "'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif";
-if (st === "tech") return "'Lucida Console', 'Impact', sans-serif";
-if (st === "classic") return "'Georgia', 'Times New Roman', serif";
-return "'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif";
+    var st = document.getElementById("fontStyle") ? document.getElementById("fontStyle").value : "modern";
+    if (st === "mono") return "'Courier New', monospace";
+    if (st === "lobster") return "'Lobster', cursive";
+    if (st === "pacifico") return "'Pacifico', cursive";
+    if (st === "cookie") return "'Cookie', cursive";
+    if (st === "yellowtail") return "'Yellowtail', cursive";
+    if (st === "marker") return "'Permanent Marker', cursive";
+    if (st === "chewy") return "'Chewy', cursive";
+    if (st === "fredoka") return "'Fredoka', sans-serif";
+    if (st === "sancreek") return "'Sancreek', serif";
+    if (st === "playfair") return "'Playfair Display', serif";
+    if (st === "caveat") return "'Caveat', cursive";
+    return "'Segoe UI', 'Roboto', sans-serif";
 }
+
 function render(w, p, c) {
 if (!cv || !ctx) return;
 var h = hPx();
