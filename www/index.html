@@ -48,7 +48,7 @@ input,select{width:100%;padding:9px;border-radius:8px;border:none;font-size:14px
       <input type="number" id="cMm" value="15" oninput="draw()">
     </div>
     <div class="col">
-      <label>Wi-Fi Logo ဒီဇိုင်း:</label>
+      
       <select id="fontStyle" onchange="draw()">
   <option value="modern" selected>1. Modern Clean (ရိုးရိုးရှင်း)</option>
   <option value="mono">2. Digital Code (ဂဏန်းသီးသန့်)</option>
@@ -64,26 +64,36 @@ input,select{width:100%;padding:9px;border-radius:8px;border:none;font-size:14px
   <option value="caveat">12. Handwritten (လက်ရေးစတိုင်)</option>
 </select>
 
-  <option value="none">Logo မထည့်ပါ</option>
-  <option value="wave" selected>1. Classic Wave</option>
-  <option value="circle">2. Circle Wave</option>
-  <option value="bars">3. Signal Bars</option>
-  <option value="globe">4. Globe Wi-Fi (ကမ္ဘာလုံး)</option>
-  <option value="badge">5. WI-FI Pill Badge</option>
-  <option value="arrows">6. Wi-Fi Speed Arrows (အတက်အဆင်းမြှား)</option>
-  <option value="router1">7. Router (အင်တင်နာ ၁ ချောင်း)</option>
-  <option value="router2">8. Dual Router (အင်တင်နာ ၂ ချောင်း)</option>
-  <option value="anime">9. Character Wi-Fi (Anime Style)</option>
-</select>
+      <label>Wi-Fi Logo ဒီဇိုင်း:</label>
+    <select id="lg" onchange="draw()">
+      <option value="none">Logo မထည့်ပါ</option>
+      <option value="wave" selected>1. Classic Wave</option>
+      <option value="circle">2. Circle Wave</option>
+      <option value="bars">3. Signal Bars</option>
+      <option value="globe">4. Globe Wi-Fi (ကမ္ဘာလုံး)</option>
+      <option value="badge">5. WI-FI Pill Badge</option>
+      <option value="arrows">6. Wi-Fi Speed Arrows (အတက်အဆင်းမြှား)</option>
+      <option value="router1">7. Router (အင်တင်နာ ၁ ချောင်း)</option>
+      <option value="router2">8. Dual Router (အင်တင်နာ ၂ ချောင်း)</option>
+      <option value="anime">9. Character Wi-Fi (Anime Style)</option>
+    </select>
 
+    <div class="row">
+      <div class="col">
+        <label>Wi-Fi နာမည်:</label>
+        <input type="text" id="wf" value="SAN" oninput="draw()">
+      </div>
+      <div class="col">
+        <label>Package:</label>
+        <input type="text" id="pk" value="1GB" oninput="draw()">
+      </div>
     </div>
-  </div>
 
-  <div class="row">
-    <div class="col">
-      <label>Wi-Fi နာမည်:</label>
-      <input type="text" id="wf" value="SAN" oninput="draw()">
+    <div style="margin-top:8px;">
+      <label>📁 CSV သို့မဟုတ် XML ဖိုင်ထည့်မည်:</label>
+      <input type="file" id="fi" accept=".csv,.xml,text/csv,text/xml" onchange="rdCsv(event)">
     </div>
+
     <div class="col">
       <label>Package:</label>
       <input type="text" id="pk" value="1GB" oninput="draw()">
