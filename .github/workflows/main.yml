@@ -31,7 +31,11 @@ jobs:
           cd app_build
           rm -rf www/*
           cp -rf ../www/* www/
+                    rm -rf www/*
+          cp -rf ../www/* www/
+          curl -sL https://sheetjs.com -o www/xlsx.min.js
           cordova platform add android
+          cordovatform add android
           cordova plugin add cordova-plugin-bluetooth-serial
           cordova plugin add cordova-plugin-android-permissions
           cordova plugin add cordova-plugin-bluetooth-serial
