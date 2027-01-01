@@ -27,25 +27,16 @@ jobs:
       - name: Create Cordova Project and Copy www Files
         run: |
           npm install -g cordova
+          npm install xlsx
           cordova create app_build com.ruijie.voucherprinter RuijieVoucherPrinter
           cd app_build
           rm -rf www/*
           cp -rf ../www/* www/
-                    rm -rf www/*
-          cp -rf ../www/* www/
-          curl -sL https://sheetjs.com -o www/xlsx.min.js
+          cp ../node_modules/xlsx/dist/xlsx.full.min.js www/xlsx.min.js
           cordova platform add android
-          cordovatform add android
           cordova plugin add cordova-plugin-bluetooth-serial
           cordova plugin add cordova-plugin-android-permissions
-          cordova plugin add cordova-plugin-bluetooth-serial
-          cordova plugin add cordova-plugin-android-permissions
-          cordova plugin add cordova-plugin-advanced-http
-                    cordova plugin add cordova-plugin-bluetooth-serial
-          cordova plugin add cordova-plugin-android-permissions
-          cordova plugin add cordova-plugin-advanced-http
-          cordova plugin add cordova-plugin-inappbrowser
-          
+
       - name: Add Android 12+ Bluetooth Permissions
         run: |
           MANIFEST="app_build/platforms/android/app/src/main/AndroidManifest.xml"
