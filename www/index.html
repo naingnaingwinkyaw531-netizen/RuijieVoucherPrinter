@@ -39,33 +39,10 @@ input,select{width:100%;padding:9px;border-radius:8px;border:none;font-size:14px
 <div class="card">
   <h2>2. စာရွက်အရွယ်အစား နှင့် ဒီဇိုင်း ရွေးချယ်ရန်</h2>
 
-      <div style="margin-top:8px;">
-      <label>📁 CSV သို့မဟုတ် XML ဖိုင်ထည့်မည်:</label>
-      <input type="file" id="fi" accept=".csv,.xml,text/csv,text/xml" onchange="rdCsv(event)">
-    </div>
+     <label>📁 CSV / XML / Excel (.xlsx) ဖိုင်ထည့်မည်:</label>
+    <input type="file" id="fi" accept=".csv,.xml,.xlsx,.xls" onchange="rdCsv(event)">
 
-    <div class="col" id="cBox" style="display:none">
-      <label>အနံ (mm):</label>
-      <input type="number" id="cMm" value="15" oninput="draw()">
-    </div>
-    <div class="col">
-      
-      <select id="fontStyle" onchange="draw()">
-  <option value="modern" selected>1. Modern Clean (ရိုးရိုးရှင်း)</option>
-  <option value="mono">2. Digital Code (ဂဏန်းသီးသန့်)</option>
-  <option value="lobster">3. Bold Script (Viyona / Mantel စတိုင်)</option>
-  <option value="pacifico">4. Brush Script (Cherry / Raylin စတိုင်)</option>
-  <option value="cookie">5. Elegant Callig (Better Fly စတိုင်)</option>
-  <option value="yellowtail">6. Retro Brush (Sogate / Kandel စတိုင်)</option>
-  <option value="marker">7. Swift Marker (မာကာစာလုံး)</option>
-  <option value="chewy">8. Cheesy Bold (ခပ်ဖောင်းဖောင်း)</option>
-  <option value="fredoka">9. Rounded Bubble (Spumante စတိုင်)</option>
-  <option value="sancreek">10. Western Vintage (Sancreek စတိုင်)</option>
-  <option value="playfair">11. Fourth Italic (စာလုံးစောင်း)</option>
-  <option value="caveat">12. Handwritten (လက်ရေးစတိုင်)</option>
-</select>
-
-      <label>Wi-Fi Logo ဒီဇိုင်း:</label>
+    <label>Wi-Fi Logo ဒီဇိုင်း:</label>
     <select id="lg" onchange="draw()">
       <option value="none">Logo မထည့်ပါ</option>
       <option value="wave" selected>1. Classic Wave</option>
@@ -89,12 +66,37 @@ input,select{width:100%;padding:9px;border-radius:8px;border:none;font-size:14px
         <input type="text" id="pk" value="1GB" oninput="draw()">
       </div>
     </div>
+     
+      
+      <select id="fontStyle" onchange="draw()">
+  <option value="modern" selected>1. Modern Clean (ရိုးရိုးရှင်း)</option>
+  <option value="mono">2. Digital Code (ဂဏန်းသီးသန့်)</option>
+  <option value="lobster">3. Bold Script (Viyona / Mantel စတိုင်)</option>
+  <option value="pacifico">4. Brush Script (Cherry / Raylin စတိုင်)</option>
+  <option value="cookie">5. Elegant Callig (Better Fly စတိုင်)</option>
+  <option value="yellowtail">6. Retro Brush (Sogate / Kandel စတိုင်)</option>
+  <option value="marker">7. Swift Marker (မာကာစာလုံး)</option>
+  <option value="chewy">8. Cheesy Bold (ခပ်ဖောင်းဖောင်း)</option>
+  <option value="fredoka">9. Rounded Bubble (Spumante စတိုင်)</option>
+  <option value="sancreek">10. Western Vintage (Sancreek စတိုင်)</option>
+  <option value="playfair">11. Fourth Italic (စာလုံးစောင်း)</option>
+  <option value="caveat">12. Handwritten (လက်ရေးစတိုင်)</option>
+</select>
 
-    <div style="margin-top:8px;">
-      <label>📁 CSV သို့မဟုတ် XML ဖိုင်ထည့်မည်:</label>
-      <input type="file" id="fi" accept=".csv,.xml,text/csv,text/xml" onchange="rdCsv(event)">
+      
+    <div class="row">
+      <div class="col">
+        <label>Wi-Fi နာမည်:</label>
+        <input type="text" id="wf" value="SAN" oninput="draw()">
+      </div>
+      <div class="col">
+        <label>Package:</label>
+        <input type="text" id="pk" value="1GB" oninput="draw()">
+      </div>
     </div>
 
+    <div style="margin-top:8px;">
+      
     <div class="col">
       <label>Package:</label>
       <input type="text" id="pk" value="1GB" oninput="draw()">
