@@ -40,8 +40,8 @@ input,select{width:100%;padding:9px;border-radius:8px;border:none;font-size:14px
 <div class="card">
   <h2>2. စာရွက်အရွယ်အစား နှင့် ဒီဇိုင်း ရွေးချယ်ရန်</h2>
 
-     <label>📁 CSV / XML / Excel (.xlsx) ဖိုင်ထည့်မည်:</label>
-    <input type="file" id="fi" accept=".csv,.xml,.xlsx,.xls" onchange="rdCsv(event)">
+         <label>📁 CSV / XML / Excel (.xlsx) ဖိုင်ထည့်မည်:</label>
+    <input type="file" id="fi" accept="*/*" onchange="rdCsv(event)">
 
     <label>Wi-Fi Logo ဒီဇိုင်း:</label>
     <select id="lg" onchange="draw()">
@@ -67,8 +67,7 @@ input,select{width:100%;padding:9px;border-radius:8px;border:none;font-size:14px
         <input type="text" id="pk" value="1GB" oninput="draw()">
       </div>
     </div>
-     
-      
+ 
       <select id="fontStyle" onchange="draw()">
   <option value="modern" selected>1. Modern Clean (ရိုးရိုးရှင်း)</option>
   <option value="mono">2. Digital Code (ဂဏန်းသီးသန့်)</option>
