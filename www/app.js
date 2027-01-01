@@ -530,51 +530,95 @@ st.innerHTML = "✅ ချိတ်ဆက်ပြီးပါပြီ: " + (d.
 document.getElementById("dl").innerHTML = "";
 }, function (e) { st.innerHTML = "❌ ချိတ်ဆက်မရပါ: " + e; });
 }
-// ==================== CSV & XML Reader + Preview ====================
+// ==================== CSV & XML+XLSX Reader + Preview ====================
 function rdCsv(ev) {
-var f = ev.target.files.item(0);
-if (!f) return;
-var r = new FileReader();
-r.onload = function (e) {
-var content = e.target.result;
-csv = [];
-if (f.name.toLowerCase().endsWith(".xml")) {
-var parser = new DOMParser();
-var xmlDoc = parser.parseFromString(content, "text/xml");
-var rows = xmlDoc.getElementsByTagName("Row");
-if (rows.length > 1) {
-for (var i = 1; i < rows.length; i++) {
-var cells = rows.item(i).getElementsByTagName("Data");
-if (cells.length > 0 && cells.item(0).textContent.trim()) {
-csv.push(cells.item(0).textContent.trim());
+    var f = ev.target.files.item(0);
+    if (!f) return;
+    var fname = f.name.toLowerCase();
+    var r = new FileReader();
+
+    // ၁။ Excel (.xlsx / .xls) ဖိုင် ဖတ်ခြင်း
+    if (fname.endsWith(".xlsx") || fname.endsWith(".xls")) {
+        r.onload = function (e) {
+            try {
+                if (typeof XLSX === "undefined") {
+                    alert("⚠️ Excel Reader မပွင့်သေးပါ။ အင်တာနက်ဖွင့်ပြီး App ကို တစ်ကြိမ်ပြန်ဖွင့်ပါ။");
+                    return;
+                }
+                var data = new Uint8Array(e.target.result);
+                var workbook = XLSX.read(data, { type: "array" });
+                var firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                var rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+                csv = [];
+
+                for (var i = 0; i < rows.length; i++) {
+                    var row = rows[i];
+                    if (!row || row.length === 0) continue;
+                    var cd = String(row[0] || "").trim();
+                    if (i === 0 && /code|voucher|no|id/i.test(cd)) continue;
+                    if (cd) csv.push(cd);
+                }
+
+                if (csv.length) {
+                    document.getElementById("cd").value = csv[0];
+                    draw();
+                    alert("✅ Excel ဖိုင်မှ Voucher (" + csv.length + ") ခု ဖတ်ပြီးပါပြီ!");
+                } else {
+                    alert("⚠️ Excel ဖိုင်ထဲတွင် Voucher Code မတွေ့ပါ");
+                }
+            } catch (err) {
+                alert("⚠️ Excel ဖိုင်ဖတ်မရပါ: " + err);
+            }
+        };
+        r.readAsArrayBuffer(f);
+        return;
+    }
+
+    // ၂။ CSV နှင့် XML ဖိုင် ဖတ်ခြင်း
+    r.onload = function (e) {
+        var content = e.target.result;
+        csv = [];
+
+        if (fname.endsWith(".xml")) {
+            var parser = new DOMParser();
+            var xmlDoc = parser.parseFromString(content, "text/xml");
+            var rows = xmlDoc.getElementsByTagName("Row");
+            if (rows.length > 1) {
+                for (var i = 1; i < rows.length; i++) {
+                    var cells = rows.item(i).getElementsByTagName("Data");
+                    if (cells.length > 0 && cells.item(0).textContent.trim()) {
+                        csv.push(cells.item(0).textContent.trim());
+                    }
+                }
+            } else {
+                var nodes = xmlDoc.querySelectorAll("code, voucher, Code, VoucherCode, Cell Data");
+                nodes.forEach(function (node) {
+                    var txt = node.textContent.trim();
+                    if (txt && !/code|voucher/i.test(txt)) csv.push(txt);
+                });
+            }
+        } else {
+            var lines = content.split(/\r?\n/);
+            for (var i = 0; i < lines.length; i++) {
+                var line = lines[i].trim();
+                if (!line) continue;
+                var parts = line.split(/[,;\t]/);
+                var cd = (parts[0] || "").replace(/"/g, "").trim();
+                if (i === 0 && /code|voucher/i.test(cd)) continue;
+                if (cd) csv.push(cd);
+            }
+        }
+
+        if (csv.length) {
+            document.getElementById("cd").value = csv[0];
+            draw();
+        } else {
+            alert("⚠️ ဖိုင်ထဲတွင် Voucher Code မတွေ့ပါ");
+        }
+    };
+    r.readAsText(f);
 }
-}} else {
-var nodes = xmlDoc.querySelectorAll("code, voucher, Code, VoucherCode, Cell Data");
-nodes.forEach(function (node) {
-var txt = node.textContent.trim();
-if (txt && !/code|voucher/i.test(txt)) csv.push(txt);
-});
-}
-} else {
-var lines = content.split(/\r?\n/);
-for (var i = 0; i < lines.length; i++) {
-var line = lines[i].trim();
-if (!line) continue;
-var parts = line.split(/[,;\t]/);
-var cd = (parts[0] || "").replace(/"/g, "").trim();
-if (i === 0 && /code|voucher/i.test(cd)) continue;
-if (cd) csv.push(cd);
-}
-}
-if (csv.length) {
-document.getElementById("cd").value = csv[0];
-draw();
-} else {
-alert("⚠️ ဖိုင်ထဲတွင် Voucher Code မတွေ့ပါ");
-}
-};
-r.readAsText(f);
-}
+
 function showBatchPreview() {
 var box = document.getElementById("batchPreviewContainer");
 var listDiv = document.getElementById("batchPreviewList");
