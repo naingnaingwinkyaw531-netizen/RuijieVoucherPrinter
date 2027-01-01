@@ -531,6 +531,9 @@ document.getElementById("dl").innerHTML = "";
 }, function (e) { st.innerHTML = "❌ ချိတ်ဆက်မရပါ: " + e; });
 }
 // ==================== CSV & XML+XLSX Reader + Preview ====================
+
+    var csvPkgs = []; // Voucher တစ်စောင်ချင်းစီ၏ Package/အချိန် မှတ်ထားရန်
+
 function rdCsv(ev) {
     var f = ev.target.files.item(0);
     if (!f) return;
@@ -542,7 +545,7 @@ function rdCsv(ev) {
         r.onload = function (e) {
             try {
                 if (typeof XLSX === "undefined") {
-                    alert("⚠️ Excel Reader မပွင့်သေးပါ။ အင်တာနက်ဖွင့်ပြီး App ကို တစ်ကြိမ်ပြန်ဖွင့်ပါ။");
+                    alert("⚠️ Excel Reader မပွင့်သေးပါ။");
                     return;
                 }
                 var data = new Uint8Array(e.target.result);
@@ -550,19 +553,39 @@ function rdCsv(ev) {
                 var firstSheet = workbook.Sheets[workbook.SheetNames[0]];
                 var rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
                 csv = [];
+                csvPkgs = [];
+
+                // Header ကြောင်းတွင် Package / Group / Time ကော်လံ ဘယ်နံပါတ်မှာ ရှိလဲ ရှာမည်
+                var pkgCol = 1;
+                if (rows.length > 0 && rows[0]) {
+                    for (var c = 0; c < rows[0].length; c++) {
+                        var hTxt = String(rows[0][c] || "").toLowerCase();
+                        if (/group|package|plan|time|profile|duration/i.test(hTxt)) {
+                            pkgCol = c;
+                            break;
+                        }
+                    }
+                }
 
                 for (var i = 0; i < rows.length; i++) {
                     var row = rows[i];
                     if (!row || row.length === 0) continue;
                     var cd = String(row[0] || "").trim();
                     if (i === 0 && /code|voucher|no|id/i.test(cd)) continue;
-                    if (cd) csv.push(cd);
+                    if (cd) {
+                        csv.push(cd);
+                        var pkVal = (row[pkgCol] !== undefined && row[pkgCol] !== null) ? String(row[pkgCol]).trim() : "";
+                        csvPkgs.push(pkVal);
+                    }
                 }
 
                 if (csv.length) {
                     document.getElementById("cd").value = csv[0];
+                    if (csvPkgs[0] && document.getElementById("pk")) {
+                        document.getElementById("pk").value = csvPkgs[0];
+                    }
                     draw();
-                    alert("✅ Excel ဖိုင်မှ Voucher (" + csv.length + ") ခု ဖတ်ပြီးပါပြီ!");
+                    alert("✅ Excel ဖိုင်မှ Voucher (" + csv.length + ") ခု (" + (csvPkgs[0] || "Default") + ") ဖတ်ပြီးပါပြီ!");
                 } else {
                     alert("⚠️ Excel ဖိုင်ထဲတွင် Voucher Code မတွေ့ပါ");
                 }
@@ -578,6 +601,7 @@ function rdCsv(ev) {
     r.onload = function (e) {
         var content = e.target.result;
         csv = [];
+        csvPkgs = [];
 
         if (fname.endsWith(".xml")) {
             var parser = new DOMParser();
@@ -588,29 +612,49 @@ function rdCsv(ev) {
                     var cells = rows.item(i).getElementsByTagName("Data");
                     if (cells.length > 0 && cells.item(0).textContent.trim()) {
                         csv.push(cells.item(0).textContent.trim());
+                        csvPkgs.push(cells.length > 1 ? cells.item(1).textContent.trim() : "");
                     }
                 }
             } else {
                 var nodes = xmlDoc.querySelectorAll("code, voucher, Code, VoucherCode, Cell Data");
                 nodes.forEach(function (node) {
                     var txt = node.textContent.trim();
-                    if (txt && !/code|voucher/i.test(txt)) csv.push(txt);
+                    if (txt && !/code|voucher/i.test(txt)) {
+                        csv.push(txt);
+                        csvPkgs.push("");
+                    }
                 });
             }
         } else {
             var lines = content.split(/\r?\n/);
+            var pkgCol = 1;
             for (var i = 0; i < lines.length; i++) {
                 var line = lines[i].trim();
                 if (!line) continue;
                 var parts = line.split(/[,;\t]/);
                 var cd = (parts[0] || "").replace(/"/g, "").trim();
-                if (i === 0 && /code|voucher/i.test(cd)) continue;
-                if (cd) csv.push(cd);
+                if (i === 0 && /code|voucher/i.test(cd)) {
+                    for (var c = 0; c < parts.length; c++) {
+                        if (/group|package|plan|time|profile|duration/i.test(parts[c])) {
+                            pkgCol = c;
+                            break;
+                        }
+                    }
+                    continue;
+                }
+                if (cd) {
+                    csv.push(cd);
+                    var pkVal = (parts[pkgCol] || "").replace(/"/g, "").trim();
+                    csvPkgs.push(pkVal);
+                }
             }
         }
 
         if (csv.length) {
             document.getElementById("cd").value = csv[0];
+            if (csvPkgs[0] && document.getElementById("pk")) {
+                document.getElementById("pk").value = csvPkgs[0];
+            }
             draw();
         } else {
             alert("⚠️ ဖိုင်ထဲတွင် Voucher Code မတွေ့ပါ");
@@ -620,36 +664,36 @@ function rdCsv(ev) {
 }
 
 function showBatchPreview() {
-var box = document.getElementById("batchPreviewContainer");
-var listDiv = document.getElementById("batchPreviewList");
-var label = document.getElementById("batchCountLabel");
-if (!box || !listDiv || !cv) return;
-box.style.display = "block";
-label.innerText = "စုစုပေါင်း: " + csv.length + " စောင်";
-listDiv.innerHTML = "";
-listDiv.style.background = "#e2e8f0";
-var w = document.getElementById("wf").value || "SAN";
-var p = document.getElementById("pk").value || "1GB";
-var origCode = document.getElementById("cd").value;
-for (var i = 0; i < csv.length; i++) {
-render(w, p, csv[i]);
-var imgData = cv.toDataURL("image/png");
-var card = document.createElement("div");
-card.style.cssText = "background:#ffffff; margin-bottom:6px; border-radius:4px; overflow:hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.15);";
-card.innerHTML = '#' + (i + 1) + '';
-listDiv.appendChild(card);
-}
-render(w, p, origCode || csv[0]);
-}
-function closeFullPreview() {
-    var modal = document.getElementById("fullPreviewModal");
-    if (modal) modal.remove();
+    var box = document.getElementById("batchPreviewContainer");
+    var listDiv = document.getElementById("batchPreviewList");
+    var label = document.getElementById("batchCountLabel");
+    if (!box || !listDiv || !cv) return;
+
+    box.style.display = "block";
+    label.innerText = "စုစုပေါင်း: " + csv.length + " စောင်";
+    listDiv.innerHTML = "";
+    listDiv.style.background = "#e2e8f0";
+
+    var w = document.getElementById("wf").value || "SAN";
+    var defaultP = document.getElementById("pk").value || "1GB";
+    var origCode = document.getElementById("cd").value;
+
+    for (var i = 0; i < csv.length; i++) {
+        var itemP = (csvPkgs[i] && csvPkgs[i] !== "") ? csvPkgs[i] : defaultP;
+        render(w, itemP, csv[i]);
+        var imgData = cv.toDataURL("image/png");
+        var card = document.createElement("div");
+        card.style.cssText = "background:#ffffff; margin-bottom:6px; border-radius:4px; overflow:hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.15);";
+        card.innerHTML = '<div style="font-size:11px; color:#64748b; padding:2px 8px; background:#f8fafc; border-bottom:1px solid #eee;">#' + (i + 1) + ' (' + itemP + ')</div><img src="' + imgData + '" style="width:100%; display:block;">';
+        listDiv.appendChild(card);
+    }
+    render(w, defaultP, origCode || csv[0]);
 }
 
 function openFullPreview() {
     if (!cv) return;
     var w = document.getElementById("wf").value || "SAN";
-    var p = document.getElementById("pk").value || "1GB";
+    var defaultP = document.getElementById("pk").value || "1GB";
     var origCode = document.getElementById("cd").value || "256423";
     var list = (csv && csv.length > 0) ? csv : [origCode];
 
@@ -658,6 +702,70 @@ function openFullPreview() {
     var modal = document.createElement("div");
     modal.id = "fullPreviewModal";
     modal.style.cssText = "position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(15,23,42,0.95); z-index:99999; display:flex; flex-direction:column; padding:16px; box-sizing:border-box;";
+
+    var topBar = document.createElement("div");
+    topBar.style.cssText = "display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding-top:10px;";
+    topBar.innerHTML =
+        '<span style="color:#38bdf8; font-weight:bold; font-size:16px;">📄 Print Preview (' + list.length + ' စောင်)</span>' +
+        '<button type="button" onclick="closeFullPreview()" style="background:#ef4444; color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:bold; font-size:14px;">✕ ပိတ်မည်</button>';
+
+    var paperRoll = document.createElement("div");
+    paperRoll.style.cssText = "flex:1; overflow-y:auto; background:#cbd5e1; padding:14px; border-radius:10px; display:flex; flex-direction:column; align-items:center; gap:4px;";
+
+    for (var i = 0; i < list.length; i++) {
+        var itemP = (csv && csv.length > 0 && csvPkgs[i]) ? csvPkgs[i] : defaultP;
+        render(w, itemP, list[i]);
+        var img = document.createElement("img");
+        img.src = cv.toDataURL("image/png");
+        img.style.cssText = "width:100%; max-width:340px; background:#fff; display:block; box-shadow:0 2px 6px rgba(0,0,0,0.25);";
+        paperRoll.appendChild(img);
+    }
+    render(w, defaultP, origCode);
+
+    var bottomBar = document.createElement("div");
+    bottomBar.style.cssText = "display:flex; gap:10px; margin-top:12px;";
+    bottomBar.innerHTML =
+        '<button type="button" onclick="closeFullPreview()" style="flex:1; padding:14px; background:#475569; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:15px;">နောက်သို့</button>' +
+        '<button type="button" onclick="closeFullPreview(); prn();" style="flex:2; padding:14px; background:#10b981; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:15px;">🖨️ Print ထုတ်မည်</button>';
+
+    modal.appendChild(topBar);
+    modal.appendChild(paperRoll);
+    modal.appendChild(bottomBar);
+    document.body.appendChild(modal);
+}
+
+function prn() {
+    if (!dev) {
+        alert("⚠️ Printer ကို အရင်ချိတ်ဆက်ပါ");
+        return;
+    }
+    var w = document.getElementById("wf").value || "SAN";
+    var defaultP = document.getElementById("pk").value || "1GB";
+    var list = csv.length ? csv : [document.getElementById("cd").value || "256423"];
+    var idx = 0;
+
+    function next() {
+        if (idx >= list.length) {
+            draw();
+            alert("✅ " + list.length + " စောင် Print ပြီးပါပြီ");
+            return;
+        }
+        var code = list[idx];
+        var itemP = (csv.length > 0 && csvPkgs[idx]) ? csvPkgs[idx] : defaultP;
+        var isLast = (idx === list.length - 1);
+        document.getElementById("cd").value = code;
+        document.getElementById("pk").value = itemP;
+        render(w, itemP, code);
+        var data = toRaster(isLast)
+        bluetoothSerial.write(data.buffer, function () {
+            idx++;
+            setTimeout(next, 350);
+        }, function (err) {
+            alert("Print Error: " + err);
+        });
+    }
+    next();
+}
 
     // Top Header Bar with Big Close Button
     var topBar = document.createElement("div");
